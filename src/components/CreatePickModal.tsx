@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { 
   X, 
@@ -25,6 +25,15 @@ interface CreatePickModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess?: () => void;
+}
+
+// Partido oficial tal como lo entrega /api/matches (football-data.org)
+interface OfficialMatch {
+  id: string | number;
+  league: string;
+  utcDate: string;
+  homeTeam: { name: string };
+  awayTeam: { name: string };
 }
 
 const POPULAR_LEAGUES = [
@@ -81,12 +90,57 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
   const [stake, setStake] = useState('100');
   const [comment, setComment] = useState('');
 
+  // Partido oficial (con hora de inicio verificada) o ingreso manual
+  const [officialMatches, setOfficialMatches] = useState<OfficialMatch[]>([]);
+  const [matchesLoading, setMatchesLoading] = useState(false);
+  const [selectedMatchId, setSelectedMatchId] = useState('');
+  const [kickoffInput, setKickoffInput] = useState('');
+
   // Estados para imagen/captura de pantalla
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
 
+  // Carga los partidos oficiales próximos al abrir el modal. Si la API falla,
+  // la lista queda vacía y el usuario puede usar el ingreso manual.
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    setMatchesLoading(true);
+    fetch('/api/matches')
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        if (cancelled) return;
+        const list: OfficialMatch[] = Array.isArray(data) ? data : [];
+        const now = Date.now();
+        setOfficialMatches(
+          list.filter(
+            (m) =>
+              m?.id &&
+              m?.utcDate &&
+              m?.homeTeam?.name &&
+              m?.awayTeam?.name &&
+              new Date(m.utcDate).getTime() > now
+          )
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setOfficialMatches([]);
+      })
+      .finally(() => {
+        if (!cancelled) setMatchesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
+
+  const selectedOfficial = officialMatches.find((m) => String(m.id) === selectedMatchId) || null;
+  const officialTitle = selectedOfficial
+    ? `${selectedOfficial.homeTeam.name} vs ${selectedOfficial.awayTeam.name}`
+    : '';
 
   // Procesamiento de Momios en tiempo real
   const { decimal: parsedOdds, isDreamer } = parseOddsInput(oddsInput);
@@ -110,6 +164,8 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
     setImageFile(null);
     setImagePreview(null);
     setImageError(null);
+    setSelectedMatchId('');
+    setKickoffInput('');
   };
 
   const handleClose = () => {
@@ -158,6 +214,23 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
       return;
     }
 
+    // Hora de inicio: la del partido oficial, o la que escribió el usuario.
+    // El servidor vuelve a validarla (trigger) con SU reloj.
+    const kickoffDate = selectedOfficial
+      ? new Date(selectedOfficial.utcDate)
+      : kickoffInput
+      ? new Date(kickoffInput)
+      : null;
+
+    if (!kickoffDate || Number.isNaN(kickoffDate.getTime())) {
+      alert('Indica la fecha y hora de inicio del partido.');
+      return;
+    }
+    if (kickoffDate.getTime() <= Date.now()) {
+      alert('Este partido ya comenzó. Solo se pueden publicar picks antes del inicio.');
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -169,7 +242,12 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
         return;
       }
 
-      const selectedLeague = league === 'Otra' ? customLeague.trim() : league;
+      const selectedLeague = selectedOfficial
+        ? selectedOfficial.league
+        : league === 'Otra'
+        ? customLeague.trim()
+        : league;
+      const finalMatchTitle = selectedOfficial ? officialTitle : matchTitle.trim();
 
       // SUBIR IMAGEN A SUPABASE STORAGE (SI EXISTE)
       let imageUrl: string | null = null;
@@ -201,7 +279,9 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
         {
           user_id: user.id,
           league: selectedLeague || 'Liga General',
-          match_title: matchTitle.trim() || 'Ticket de Apuesta',
+          match_title: finalMatchTitle || 'Ticket de Apuesta',
+          match_id: selectedOfficial ? `fd:${selectedOfficial.id}` : null,
+          match_kickoff: kickoffDate.toISOString(),
           selection: selection.trim() || (isDreamer ? '🚀 Parlay Soñador' : 'Ver Pronóstico'),
           odds: parsedOdds,
           stake: parsedStake,
@@ -269,7 +349,61 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
         {/* Formulario */}
         <form onSubmit={handleSubmit} className="space-y-3.5 text-xs relative z-10">
           
+          {/* Partido oficial: la hora de inicio queda verificada */}
+          <div className="space-y-2">
+            <label className="text-gray-300 font-extrabold flex items-center gap-1.5 text-xs">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" /> Partido oficial
+            </label>
+            <select
+              value={selectedMatchId}
+              onChange={(e) => setSelectedMatchId(e.target.value)}
+              className="w-full bg-[#161C26] border border-gray-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-500 font-semibold text-xs"
+            >
+              <option value="">
+                {matchesLoading ? 'Cargando partidos…' : 'Mi partido no está en la lista (ingreso manual)'}
+              </option>
+              {officialMatches.map((m) => (
+                <option key={String(m.id)} value={String(m.id)}>
+                  {m.homeTeam.name} vs {m.awayTeam.name} ·{' '}
+                  {new Date(m.utcDate).toLocaleString('es-MX', {
+                    day: '2-digit',
+                    month: 'short',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}{' '}
+                  · {m.league}
+                </option>
+              ))}
+            </select>
+
+            {selectedOfficial ? (
+              <p className="text-[11px] text-emerald-300/90">
+                Partido y hora de inicio verificados con datos oficiales.
+              </p>
+            ) : (
+              <div className="space-y-1.5">
+                <label className="text-gray-300 font-bold text-xs block">
+                  Fecha y hora de inicio del partido
+                </label>
+                <input
+                  type="datetime-local"
+                  value={kickoffInput}
+                  onChange={(e) => setKickoffInput(e.target.value)}
+                  required
+                  className="w-full bg-[#161C26] border border-gray-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-500 font-mono text-xs"
+                />
+                <p className="text-[11px] text-gray-500">
+                  Los picks manuales se marcan como no verificados y la administración puede anularlos si la hora no coincide.
+                </p>
+              </div>
+            )}
+            <p className="text-[11px] text-gray-500">
+              Solo se aceptan picks antes del inicio del partido. Una vez publicado, no se puede editar ni borrar.
+            </p>
+          </div>
+
           {/* Ligas Selector */}
+          {!selectedOfficial && (
           <div className="space-y-2">
             <label className="text-gray-300 font-extrabold flex items-center gap-1.5 text-xs">
               <Trophy className="w-3.5 h-3.5 text-amber-400" /> Torneo / Liga
@@ -314,6 +448,7 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
               />
             )}
           </div>
+          )}
 
           {/* Encuentro y Selección */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -323,8 +458,9 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
               </label>
               <input
                 type="text"
-                value={matchTitle}
+                value={selectedOfficial ? officialTitle : matchTitle}
                 onChange={(e) => setMatchTitle(e.target.value)}
+                readOnly={Boolean(selectedOfficial)}
                 placeholder="Ej. Santos vs América"
                 required
                 className="w-full bg-[#161C26] border border-gray-800 rounded-xl p-2.5 text-white placeholder-gray-600 focus:outline-none focus:border-emerald-500 font-semibold text-xs"

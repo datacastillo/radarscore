@@ -9,7 +9,7 @@ import CreatePickModal from '@/components/CreatePickModal';
 import InfoTooltip from '@/components/InfoTooltip';
 import MatchModal from '@/components/MatchModal';
 import { fetchRealMatches } from '@/services/footballApi';
-import { Match, MOCK_MATCHES } from '@/data/mockMatches';
+import { Match } from '@/data/mockMatches';
 import { 
   Flame, 
   MessageSquare, 
@@ -170,11 +170,12 @@ export default function ComunidadPage() {
       if (data && data.length > 0) {
         setRealMatches(data);
       } else {
-        setRealMatches(MOCK_MATCHES as any);
+        // Sin datos oficiales mostramos el estado vacío; nunca partidos de ejemplo.
+        setRealMatches([]);
       }
     } catch (err) {
       console.error('Error al cargar partidos reales:', err);
-      setRealMatches(MOCK_MATCHES as any);
+      setRealMatches([]);
     } finally {
       setLoadingMatches(false);
     }
@@ -416,7 +417,7 @@ export default function ComunidadPage() {
       const lName = (m.league || '').toUpperCase();
       if (key === 'PREMIER') return lName.includes('PREMIER') || m.flag === '🏴󠁧󠁢󠁥󠁮󠁧󠁿';
       if (key === 'LALIGA') return lName.includes('LALIGA') || lName.includes('PRIMERA') || m.flag === '🇪🇸';
-      if (key === 'CHAMPIONS') return lName.includes('CHAMPIONS') || lName.includes('UEFA') || m.flag === '🇪🇺';
+      if (key === 'CHAMPIONS') return lName.includes('CHAMPIONS LEAGUE') || lName.includes('UEFA') || m.flag === '🇪🇺';
       return lName.includes(key);
     });
 
