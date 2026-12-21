@@ -99,10 +99,17 @@ export function calculatePoissonPrediction(
   const awayScored = stats?.awayGoalsScoredAvg ?? 1.2;
   const awayConceded = stats?.awayGoalsConcededAvg ?? 1.5;
 
-  const homeAttack = homeScored / leagueAvgHomeScored;
-  const homeDefense = homeConceded / leagueAvgAwayScored;
-  const awayAttack = awayScored / leagueAvgAwayScored;
-  const awayDefense = awayConceded / leagueAvgHomeScored;
+  // Regresión a la media: con promedios de una sola temporada, multiplicar
+  // ataque x defensa sin amortiguar produce proyecciones extremas (ej. xG
+  // 2.5 vs 0.44 y 83% de victoria). Se acerca cada ratio a 1 con un peso de
+  // 0.7, práctica estándar en modelos Poisson para no sobreestimar.
+  const SHRINK = 0.7;
+  const shrink = (ratio: number) => 1 + (ratio - 1) * SHRINK;
+
+  const homeAttack = shrink(homeScored / leagueAvgHomeScored);
+  const homeDefense = shrink(homeConceded / leagueAvgAwayScored);
+  const awayAttack = shrink(awayScored / leagueAvgAwayScored);
+  const awayDefense = shrink(awayConceded / leagueAvgHomeScored);
 
   let homeFormMod = 1.0;
   let awayFormMod = 1.0;
@@ -118,8 +125,8 @@ export function calculatePoissonPrediction(
   let lambdaHome = homeAttack * awayDefense * leagueAvgHomeScored * homeFormMod;
   let lambdaAway = awayAttack * homeDefense * leagueAvgAwayScored * awayFormMod;
 
-  lambdaHome = Math.max(0.25, Math.min(4.2, lambdaHome));
-  lambdaAway = Math.max(0.25, Math.min(4.2, lambdaAway));
+  lambdaHome = Math.max(0.4, Math.min(3.4, lambdaHome));
+  lambdaAway = Math.max(0.4, Math.min(3.4, lambdaAway));
 
   // Simulación Matriz 7x7 Goles
   const maxGoals = 6;
