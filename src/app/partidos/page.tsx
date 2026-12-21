@@ -133,7 +133,7 @@ export default function PartidosPage() {
               <div className="flex items-center gap-2">
                 <h1 className="text-lg sm:text-xl font-black text-white tracking-tight">Centro de Partidos & Ligas</h1>
                 <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px] font-mono font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
-                  <Bot className="w-3 h-3" /> GEMINI AI
+                  <Bot className="w-3 h-3" /> IA
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-0.5">

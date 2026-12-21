@@ -67,7 +67,7 @@ export default function PrivacidadPage() {
               <li><strong className="text-white">Supabase</strong> — almacenamiento de base de datos, autenticación, y almacenamiento de imágenes</li>
               <li><strong className="text-white">Google</strong> — si eliges iniciar sesión con tu cuenta de Google</li>
               <li><strong className="text-white">Vercel</strong> — hospedaje de la aplicación</li>
-              <li><strong className="text-white">Google Gemini (IA)</strong> — para generar análisis de texto de partidos (no procesa datos personales tuyos, solo información deportiva pública)</li>
+              <li><strong className="text-white">Amazon Web Services – Bedrock (IA)</strong> — para generar análisis de texto de partidos (no procesa datos personales tuyos, solo información deportiva pública)</li>
             </ul>
             <p>No vendemos ni compartimos tus datos personales con terceros para fines de mercadotecnia.</p>
           </section>

@@ -18,7 +18,7 @@ export default function MatchModal({ match, onClose }: MatchModalProps) {
   const [loadingAi, setLoadingAi] = useState<boolean>(true);
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null); // null = aún verificando
 
-  // Llamada a la API de Gemini al abrir el Modal — SOLO si hay sesión activa
+  // Llamada a la API de análisis IA al abrir el Modal — SOLO si hay sesión activa
   useEffect(() => {
     async function fetchAnalysis() {
       setLoadingAi(true);
@@ -63,7 +63,7 @@ export default function MatchModal({ match, onClose }: MatchModalProps) {
         const data = await res.json();
         setAiAnalysis(data.analysis);
       } catch (error) {
-        console.error('Error obteniendo análisis de Gemini:', error);
+        console.error('Error obteniendo análisis de IA:', error);
         setAiAnalysis('Análisis cuantitativo respaldado por la matriz de probabilidad Dixon-Coles.');
       } finally {
         setLoadingAi(false);
@@ -127,11 +127,11 @@ export default function MatchModal({ match, onClose }: MatchModalProps) {
           </div>
         </div>
 
-        {/* Banner de Análisis Táctico Gemini AI */}
+        {/* Banner de Análisis Táctico IA */}
         <div className="bg-gradient-to-r from-emerald-950/50 via-zinc-900 to-amber-950/40 border border-emerald-500/30 rounded-xl p-4 mb-6">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-black text-emerald-400 flex items-center gap-1.5">
-              <span>🤖</span> ANÁLISIS TÁCTICO GEMINI AI
+              <span>🤖</span> ANÁLISIS TÁCTICO IA
             </span>
             <span className="text-[10px] bg-emerald-500/20 text-emerald-300 font-bold px-2 py-0.5 rounded flex items-center gap-1">
               Confianza: {match.aiPrediction?.confidence ?? 85}%
