@@ -52,15 +52,15 @@ export default function PickOfTheDay({ matches, onSelectMatch }: PickOfTheDayPro
 
   // 2. Selección algorítmica del mejor partido
   const bestMatch = [...finalPool].sort((a, b) => {
-    const confA = a.aiPrediction?.confidence ?? 75;
-    const confB = b.aiPrediction?.confidence ?? 75;
+    const confA = a.aiPrediction?.confidence ?? 0;
+    const confB = b.aiPrediction?.confidence ?? 0;
 
-    const homeA = a.aiPrediction?.homeWin ?? a.probs?.home ?? 33;
-    const awayA = a.aiPrediction?.awayWin ?? a.probs?.away ?? 33;
+    const homeA = a.aiPrediction?.homeWin ?? a.probs?.home ?? 0;
+    const awayA = a.aiPrediction?.awayWin ?? a.probs?.away ?? 0;
     const marginA = Math.abs(homeA - awayA);
 
-    const homeB = b.aiPrediction?.homeWin ?? b.probs?.home ?? 33;
-    const awayB = b.aiPrediction?.awayWin ?? b.probs?.away ?? 33;
+    const homeB = b.aiPrediction?.homeWin ?? b.probs?.home ?? 0;
+    const awayB = b.aiPrediction?.awayWin ?? b.probs?.away ?? 0;
     const marginB = Math.abs(homeB - awayB);
 
     const prioA = getLeaguePriority(a.league);
@@ -75,9 +75,9 @@ export default function PickOfTheDay({ matches, onSelectMatch }: PickOfTheDayPro
   if (!bestMatch) return null;
 
   // Extracción de métricas
-  const homeWin = bestMatch.aiPrediction?.homeWin ?? bestMatch.probs?.home ?? 50;
-  const awayWin = bestMatch.aiPrediction?.awayWin ?? bestMatch.probs?.away ?? 30;
-  const confidence = bestMatch.aiPrediction?.confidence ?? 88;
+  const homeWin = bestMatch.aiPrediction?.homeWin ?? bestMatch.probs?.home ?? 0;
+  const awayWin = bestMatch.aiPrediction?.awayWin ?? bestMatch.probs?.away ?? 0;
+  const confidence = bestMatch.aiPrediction?.confidence ?? 0;
 
   // Determinación inteligente de la recomendación de apuesta
   let recommendation = 'Victoria Directa';
@@ -106,13 +106,13 @@ export default function PickOfTheDay({ matches, onSelectMatch }: PickOfTheDayPro
             <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500"></span>
           </span>
           <span className="text-xs font-black tracking-widest text-amber-400 uppercase flex items-center gap-1.5">
-            👑 PICK DEL DÍA - RECOMENDACIÓN IA
+            👑 PICK DEL DÍA - SELECCIÓN DEL MODELO
           </span>
         </div>
 
         <div className="flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1 rounded-full">
           <span className="text-[10px] text-zinc-400 font-bold uppercase flex items-center gap-1">
-            Confianza IA
+            Confianza del modelo
             <InfoTooltip text="Qué tan clara es la ventaja de un equipo sobre el otro según el modelo estadístico. No es una garantía de resultado." side="bottom" />
           </span>
           <span className="text-xs font-black text-emerald-400">{confidence}%</span>

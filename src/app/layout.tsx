@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "RadarScore | Comunidad de Tipsters Verificados & IA",
-  description: "Pronósticos deportivos con IA, verificación automática de tickets y ranking en tiempo real.",
+  title: "RadarScore | Comunidad de Tipsters con Historial Público & IA",
+  description: "Pronósticos de fútbol con estadística real y análisis de IA, picks que no se pueden editar ni borrar y ranking de tipsters.",
 };
 
 export default function RootLayout({

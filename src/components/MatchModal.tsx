@@ -33,6 +33,23 @@ export default function MatchModal({ match, onClose }: MatchModalProps) {
 
       setIsLoggedIn(true);
 
+      // Solo se pide análisis con los números REALES del modelo; si falta
+      // alguno no se inventan valores por defecto.
+      const ai = match.aiPrediction;
+      const probs = match.probs;
+      const cornersTotal = ai?.corners?.expectedCornersTotal;
+      if (
+        !ai ||
+        ai.xGHome === undefined ||
+        ai.xGAway === undefined ||
+        !probs ||
+        cornersTotal === undefined
+      ) {
+        setAiAnalysis('No hay datos suficientes del modelo para redactar el análisis de este partido.');
+        setLoadingAi(false);
+        return;
+      }
+
       try {
         const res = await fetch('/api/analyze', {
           method: 'POST',
@@ -44,19 +61,24 @@ export default function MatchModal({ match, onClose }: MatchModalProps) {
             homeTeam: match.homeTeam.name,
             awayTeam: match.awayTeam.name,
             league: match.league,
-            xGHome: match.aiPrediction?.xGHome ?? 1.5,
-            xGAway: match.aiPrediction?.xGAway ?? 1.1,
-            homeWinProb: match.probs?.home ?? 40,
-            drawProb: match.probs?.draw ?? 30,
-            awayWinProb: match.probs?.away ?? 30,
-            recommendedPick: match.aiPrediction?.recommendation ?? 'Gana Local o Empate',
-            cornersTotal: match.aiPrediction?.corners?.expectedCornersTotal ?? 9.5,
+            xGHome: ai.xGHome,
+            xGAway: ai.xGAway,
+            homeWinProb: probs.home,
+            drawProb: probs.draw,
+            awayWinProb: probs.away,
+            recommendedPick: ai.recommendation,
+            cornersTotal,
           }),
         });
 
         if (res.status === 401) {
           // La sesión expiró justo entre el check y la llamada
           setIsLoggedIn(false);
+          return;
+        }
+
+        if (!res.ok) {
+          setAiAnalysis('No se pudo generar el análisis en este momento.');
           return;
         }
 
@@ -109,8 +131,8 @@ export default function MatchModal({ match, onClose }: MatchModalProps) {
                 {match.time}
               </span>
               <div className="text-xs text-zinc-500 mt-2 font-mono flex items-center justify-center gap-1">
-                <span>xG: {match.aiPrediction?.xGHome ?? 1.5} - {match.aiPrediction?.xGAway ?? 1.1}</span>
-                <InfoTooltip text="xG (Goles Esperados): mide cuántos goles debería anotar cada equipo según la calidad de sus oportunidades de gol, no el resultado real del partido." />
+                <span>Goles esp.: {match.aiPrediction?.xGHome ?? '—'} - {match.aiPrediction?.xGAway ?? '—'}</span>
+                <InfoTooltip text="Goles esperados (modelo): estimación de cuántos goles anotaría cada equipo a partir de sus goles a favor y en contra en la temporada y su racha reciente. No es el xG de tiros que publican los proveedores de datos." />
               </div>
             </div>
 
@@ -134,8 +156,8 @@ export default function MatchModal({ match, onClose }: MatchModalProps) {
               <span>🤖</span> ANÁLISIS TÁCTICO IA
             </span>
             <span className="text-[10px] bg-emerald-500/20 text-emerald-300 font-bold px-2 py-0.5 rounded flex items-center gap-1">
-              Confianza: {match.aiPrediction?.confidence ?? 85}%
-              <InfoTooltip text="Qué tan clara es la ventaja de un equipo sobre el otro según el modelo. Un partido muy parejo (33%/33%/34%) da confianza baja; una ventaja clara la sube. Nunca es una garantía de resultado." />
+              Índice del modelo: {match.aiPrediction?.confidence !== undefined ? `${match.aiPrediction.confidence}%` : '—'}
+              <InfoTooltip text="Qué tan clara es la ventaja de un equipo sobre el otro según el modelo. Un partido muy parejo (33%/33%/34%) da un índice bajo; una ventaja clara lo sube. No es la probabilidad de acertar ni una garantía de resultado." />
             </span>
           </div>
 
@@ -154,7 +176,7 @@ export default function MatchModal({ match, onClose }: MatchModalProps) {
             </div>
           ) : loadingAi ? (
             <div className="py-3 text-center text-xs text-zinc-400 animate-pulse">
-              Consultando la IA de Google para redacción táctica...
+              Redactando el análisis...
             </div>
           ) : (
             <p className="text-xs text-zinc-200 leading-relaxed font-medium">
@@ -162,8 +184,12 @@ export default function MatchModal({ match, onClose }: MatchModalProps) {
             </p>
           )}
 
+          <p className="mt-2 text-[10px] text-zinc-500">
+            Texto redactado por IA a partir de los números del modelo; no aporta información adicional.
+          </p>
+
           <div className="mt-3 pt-2 border-t border-zinc-800/80 flex justify-between items-center text-[11px]">
-            <span className="text-zinc-400">Recomendación VIP:</span>
+            <span className="text-zinc-400">Selección del modelo:</span>
             <span className="font-black text-emerald-400">{match.aiPrediction?.recommendation}</span>
           </div>
         </div>
@@ -173,21 +199,21 @@ export default function MatchModal({ match, onClose }: MatchModalProps) {
           {/* Córners */}
           <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-3.5 text-xs">
             <h4 className="font-extrabold text-amber-400 mb-2 flex items-center gap-1">
-              <span>🚩</span> Córners Esperados (xCorners)
-              <InfoTooltip text="Proyección de cuántos tiros de esquina tendrá el partido en total, basada en el promedio de córners a favor y en contra de cada equipo." />
+              <span>🚩</span> Córners estimados
+              <InfoTooltip text="Aproximación del modelo derivada de la fuerza ofensiva y defensiva de cada equipo en goles. No hay datos reales de córners disponibles, así que no es un promedio medido." />
             </h4>
             <div className="space-y-1.5 text-zinc-300">
               <div className="flex justify-between">
                 <span>Total Proyectado:</span>
-                <span className="font-bold text-white">{corners?.expectedCornersTotal ?? 9.5}</span>
+                <span className="font-bold text-white">{corners?.expectedCornersTotal ?? '—'}</span>
               </div>
               <div className="flex justify-between">
                 <span>Probabilidad +8.5 Córners:</span>
-                <span className="font-bold text-emerald-400">{corners?.over85CornersProb ?? 75}%</span>
+                <span className="font-bold text-emerald-400">{corners?.over85CornersProb !== undefined ? `${corners.over85CornersProb}%` : '—'}</span>
               </div>
               <div className="flex justify-between">
                 <span>Probabilidad +9.5 Córners:</span>
-                <span className="font-bold text-emerald-400">{corners?.over95CornersProb ?? 60}%</span>
+                <span className="font-bold text-emerald-400">{corners?.over95CornersProb !== undefined ? `${corners.over95CornersProb}%` : '—'}</span>
               </div>
             </div>
           </div>

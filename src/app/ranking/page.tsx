@@ -189,7 +189,7 @@ export default function RankingPage() {
               onChange={(e) => setMinPicksOnly(e.target.checked)}
               className="rounded bg-[#06080e] border-slate-800 text-emerald-500 focus:ring-0 cursor-pointer w-4 h-4"
             />
-            <span>Mostrar solo tipsters con <strong className="text-slate-200">3+ picks</strong> verificado(s)</span>
+            <span>Mostrar solo tipsters con <strong className="text-slate-200">3+ picks</strong> resueltos</span>
           </label>
         </div>
 

@@ -78,6 +78,19 @@ export async function POST(req: Request) {
 
     const body = await req.json();
 
+    // Sin los números reales del modelo no se redacta nada: no se inventan
+    // valores por defecto.
+    const requiredNumbers = ['xGHome', 'xGAway', 'homeWinProb', 'drawProb', 'awayWinProb', 'cornersTotal'];
+    const missing = requiredNumbers.some(
+      (k) => typeof body?.[k] !== 'number' || !Number.isFinite(body[k])
+    );
+    if (missing || typeof body?.recommendedPick !== 'string') {
+      return NextResponse.json(
+        { error: 'Datos insuficientes del modelo para este partido.' },
+        { status: 400 }
+      );
+    }
+
     // 1. Sanitizar TODOS los inputs antes de usarlos (previene prompt injection
     //    y protege contra strings absurdamente largos)
     const homeTeam = sanitizeText(body.homeTeam, 60, 'Local');

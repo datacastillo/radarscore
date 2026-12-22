@@ -45,7 +45,7 @@ export default function DefinitiveHomePage() {
 
   const phrases = [
     "Inteligencia Artificial",
-    "Tipsters Verificados",
+    "Historial Verificable",
     "Nuestra Comunidad de Tipsters",
     "Gente Real, Picks Reales"
   ];
@@ -274,7 +274,7 @@ export default function DefinitiveHomePage() {
           </h1>
 
           <p className="text-base sm:text-lg text-gray-400 max-w-2xl mx-auto font-medium leading-relaxed">
-            Predicciones respaldadas por ciencia de datos, marcadores en tiempo real y reputación inalterable en la consola deportiva más avanzada del mercado.
+            Predicciones basadas en estadísticas reales de cada liga, análisis redactado con IA y un historial de picks que nadie puede editar ni borrar.
           </p>
         </div>
 
@@ -315,7 +315,7 @@ export default function DefinitiveHomePage() {
                         {featuredMatch.homeTeam.name} vs {featuredMatch.awayTeam.name}
                       </span>
                       <span className="text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-                        Confianza {featuredMatch.aiPrediction?.confidence ?? '—'}% • xG {featuredMatch.aiPrediction?.xGHome?.toFixed(2) ?? '—'}
+                        Índice {featuredMatch.aiPrediction?.confidence ?? '—'}% • Goles esp. {featuredMatch.aiPrediction?.xGHome?.toFixed(2) ?? '—'}
                       </span>
                     </div>
                   )}
@@ -326,17 +326,17 @@ export default function DefinitiveHomePage() {
                       <span className="text-gray-400 font-bold">TOP TIPSTER:</span>
                       <span className="font-extrabold text-white">@{topTipsters[0].username}</span>
                       <span className="text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-                        {topTipsters[0].yield_rate > 0 ? `+${topTipsters[0].yield_rate}` : topTipsters[0].yield_rate}% Yield Verificado
+                        {topTipsters[0].yield_rate > 0 ? `+${topTipsters[0].yield_rate}` : topTipsters[0].yield_rate}% Yield
                       </span>
                     </div>
                   )}
 
                   <div className="bg-[#121721] border border-cyan-500/30 px-4 py-2 rounded-2xl flex items-center gap-2.5 whitespace-nowrap text-xs shadow-lg">
                     <Lock className="w-4 h-4 text-cyan-400" />
-                    <span className="text-gray-400 font-bold">GARANTÍA:</span>
-                    <span className="font-extrabold text-white">0 Picks Editables</span>
+                    <span className="text-gray-400 font-bold">REGLA:</span>
+                    <span className="font-extrabold text-white">Picks sellados antes del partido</span>
                     <span className="text-cyan-400 font-bold bg-cyan-500/10 px-2 py-0.5 rounded border border-cyan-500/20">
-                      Reputación Real
+                      No se editan ni se borran
                     </span>
                   </div>
 
@@ -431,7 +431,7 @@ export default function DefinitiveHomePage() {
                             <div className="flex items-center gap-2">
                               <h4 className="font-extrabold text-sm text-white">Análisis Predictivo de Algoritmo</h4>
                               <span className="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-black px-2 py-0.5 rounded">
-                                {featuredMatch.aiPrediction?.confidence ?? '—'}% Confianza
+                                {featuredMatch.aiPrediction?.confidence ?? '—'}% Índice del modelo
                               </span>
                             </div>
                             <p className="text-xs text-gray-400">
@@ -526,7 +526,7 @@ export default function DefinitiveHomePage() {
                       {liveMatch.aiPrediction?.xGHome !== undefined && (
                         <div className="grid grid-cols-2 gap-3 pt-2 text-xs">
                           <div className="bg-[#121721] p-2.5 rounded-xl border border-gray-800 text-center">
-                            <span className="text-gray-400 block text-[10px]">Goles Esperados (xG)</span>
+                            <span className="text-gray-400 block text-[10px]">Goles esperados (modelo)</span>
                             <strong className="text-emerald-400 text-sm">
                               {liveMatch.aiPrediction.xGHome?.toFixed(2)} - {liveMatch.aiPrediction.xGAway?.toFixed(2)}
                             </strong>
@@ -555,7 +555,7 @@ export default function DefinitiveHomePage() {
                     <div className="space-y-3 animate-fadeIn">
                       <div className="flex items-center justify-between pb-2 border-b border-gray-800">
                         <span className="text-xs font-extrabold text-amber-400 flex items-center gap-1.5">
-                          <Flame className="w-4 h-4 fill-amber-400" /> Leaderboard Verificado
+                          <Flame className="w-4 h-4 fill-amber-400" /> Leaderboard
                         </span>
                         <span className="text-[10px] text-gray-400 font-mono">Datos reales</span>
                       </div>
@@ -584,7 +584,7 @@ export default function DefinitiveHomePage() {
                   ) : (
                     <div className="flex flex-col items-center justify-center py-10 gap-2 text-gray-500 text-xs text-center">
                       <Users className="w-8 h-8 text-gray-700" />
-                      <span>Aún no hay suficientes tipsters verificados.</span>
+                      <span>Aún no hay suficientes tipsters con picks resueltos.</span>
                       <span className="text-gray-600">¡Sé de los primeros en aparecer aquí!</span>
                     </div>
                   )
@@ -603,7 +603,7 @@ export default function DefinitiveHomePage() {
             ARQUITECTURA DE DATOS
           </span>
           <h2 className="text-3xl sm:text-5xl font-black text-white tracking-tight">
-            Diseñado para la máxima ventaja analítica
+            Diseñado para analizar el fútbol con datos
           </h2>
           <p className="text-sm text-gray-400 max-w-xl mx-auto">
             Combinamos modelos estadísticos avanzados con un entorno social libre de manipulación.
@@ -616,9 +616,9 @@ export default function DefinitiveHomePage() {
             <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 group-hover:scale-110 transition-transform">
               <Cpu className="w-6 h-6" />
             </div>
-            <h3 className="text-lg font-black text-white">Modelado Predictivo xG</h3>
+            <h3 className="text-lg font-black text-white">Modelo Predictivo Poisson</h3>
             <p className="text-xs text-gray-400 leading-relaxed">
-              Algoritmos que procesan volumen de tiro, presión ofensiva y momento de forma para calcular probabilidades reales.
+              Un modelo Poisson con corrección Dixon-Coles usa los goles a favor y en contra de cada equipo y su racha reciente para estimar goles esperados y probabilidades.
             </p>
           </div>
 
@@ -626,9 +626,9 @@ export default function DefinitiveHomePage() {
             <div className="w-12 h-12 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400 group-hover:scale-110 transition-transform">
               <Activity className="w-6 h-6" />
             </div>
-            <h3 className="text-lg font-black text-white">Live Data Match Center</h3>
+            <h3 className="text-lg font-black text-white">Cartelera de Partidos</h3>
             <p className="text-xs text-gray-400 leading-relaxed">
-              Marcadores al instante, clasificaciones de ligas globales y estadísticas H2H actualizadas segundo a segundo.
+              Partidos de los próximos días con la predicción del modelo y los datos de la tabla de posiciones oficial, actualizados cada pocos minutos.
             </p>
           </div>
 
@@ -636,9 +636,9 @@ export default function DefinitiveHomePage() {
             <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 group-hover:scale-110 transition-transform">
               <Lock className="w-6 h-6" />
             </div>
-            <h3 className="text-lg font-black text-white">Yield Infalsificable</h3>
+            <h3 className="text-lg font-black text-white">Historial Inalterable</h3>
             <p className="text-xs text-gray-400 leading-relaxed">
-              Historial 100% verificado. Las selecciones pasadas no pueden editarse ni eliminarse, garantizando reputación real.
+              Cada pick se publica antes del partido y no se puede editar ni borrar. El equipo marca el resultado de cada ticket: ganado, perdido o anulado.
             </p>
           </div>
 
@@ -676,7 +676,7 @@ export default function DefinitiveHomePage() {
             <span className="text-3xl font-black text-cyan-400 font-mono">02</span>
             <h3 className="text-base font-extrabold text-white">Verifica a los Tipsters</h3>
             <p className="text-xs text-gray-400 leading-relaxed">
-              Explora el ranking mensual para seguir a pronosticadores con métricas reales de Yield y Win Rate auditados.
+              Explora el ranking mensual para seguir a pronosticadores con Yield y Win Rate calculados a partir de picks resueltos por el equipo.
             </p>
           </div>
 
@@ -684,7 +684,7 @@ export default function DefinitiveHomePage() {
             <span className="text-3xl font-black text-amber-400 font-mono">03</span>
             <h3 className="text-base font-extrabold text-white">Ejecuta o Publica</h3>
             <p className="text-xs text-gray-400 leading-relaxed">
-              Copia selecciones verificadas con un clic o publica tus propios pronósticos para escalar posiciones en la tabla.
+              Copia selecciones con un clic o publica tus propios pronósticos para escalar posiciones en la tabla.
             </p>
           </div>
         </div>
@@ -692,7 +692,7 @@ export default function DefinitiveHomePage() {
 
       {/* MÉTRICAS GLOBALES — conteos reales de la base de datos */}
       <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
-        <div className="bg-gradient-to-r from-[#121721] via-[#1A2230] to-[#121721] border border-gray-800 rounded-3xl p-8 sm:p-12 grid grid-cols-2 md:grid-cols-4 gap-6 text-center shadow-2xl">
+        <div className="bg-gradient-to-r from-[#121721] via-[#1A2230] to-[#121721] border border-gray-800 rounded-3xl p-8 sm:p-12 grid grid-cols-2 gap-6 text-center shadow-2xl">
           <div>
             <div className="text-3xl sm:text-4xl font-black text-emerald-400">
               {totalTipsters !== null ? totalTipsters : '—'}
@@ -705,14 +705,6 @@ export default function DefinitiveHomePage() {
             </div>
             <div className="text-xs text-gray-400 font-semibold mt-1">Picks Publicados</div>
           </div>
-          <div>
-            <div className="text-3xl sm:text-4xl font-black text-amber-400">0</div>
-            <div className="text-xs text-gray-400 font-semibold mt-1">Picks Editables</div>
-          </div>
-          <div>
-            <div className="text-3xl sm:text-4xl font-black text-white">100%</div>
-            <div className="text-xs text-gray-400 font-semibold mt-1">Transparencia de Datos</div>
-          </div>
         </div>
       </section>
 
@@ -721,11 +713,11 @@ export default function DefinitiveHomePage() {
           <div className="absolute -right-10 -bottom-10 w-60 h-60 bg-white/10 rounded-full blur-2xl pointer-events-none" />
 
           <h2 className="text-3xl sm:text-5xl font-black tracking-tight leading-tight">
-            ¿Listo para apostar con verdadera ventaja?
+            ¿Listo para analizar el fútbol con datos?
           </h2>
 
           <p className="text-sm sm:text-base font-bold text-black/80 max-w-xl mx-auto">
-            Únete a la comunidad de RadarScore gratis, consulta el escáner de IA y construye tu reputación verificada.
+            Únete a la comunidad de RadarScore gratis, consulta el escáner de IA y construye tu historial público.
           </p>
 
           <div className="pt-2">

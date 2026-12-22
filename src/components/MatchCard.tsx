@@ -14,9 +14,9 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match, onSelect }) => {
   const homeForm = match.homeTeam?.form || ['V', 'E', 'V'];
   const awayForm = match.awayTeam?.form || ['E', 'V', 'D'];
   
-  const homeProb = match.probs?.home ?? match.aiPrediction?.homeWin ?? 34;
-  const drawProb = match.probs?.draw ?? match.aiPrediction?.draw ?? 33;
-  const awayProb = match.probs?.away ?? match.aiPrediction?.awayWin ?? 33;
+  const homeProb = match.probs?.home ?? match.aiPrediction?.homeWin ?? 0;
+  const drawProb = match.probs?.draw ?? match.aiPrediction?.draw ?? 0;
+  const awayProb = match.probs?.away ?? match.aiPrediction?.awayWin ?? 0;
 
   const getFormBg = (val: string) => {
     switch (val.toUpperCase()) {
@@ -56,7 +56,7 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match, onSelect }) => {
             className="flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
             onClick={(e) => e.stopPropagation()}
           >
-            🤖 IA Confianza: {match.aiPrediction.confidence}%
+            Confianza del modelo: {match.aiPrediction.confidence}%
             <InfoTooltip text="Qué tan clara es la ventaja de un equipo sobre el otro según el modelo. No es una garantía de resultado." side="bottom" />
           </span>
         )}
