@@ -2,14 +2,24 @@ import { NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
 
+const ALLOWED_LEAGUES = new Set(['PL', 'PD', 'BL1', 'SA', 'FL1', 'ELC', 'DED', 'PPL', 'CL']);
+
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const league = searchParams.get('league') || 'PL';
 
-  const API_KEY =
-    process.env.FOOTBALL_DATA_KEY ||
-    process.env.NEXT_PUBLIC_FOOTBALL_DATA_KEY ||
-    '';
+  // Lista cerrada: evita que cualquiera use esta ruta como proxy para gastar
+  // la cuota de football-data con códigos arbitrarios.
+  if (!ALLOWED_LEAGUES.has(league)) {
+    return NextResponse.json(
+      { standings: [], error: 'Liga no válida' },
+      { status: 400 }
+    );
+  }
+
+  // Solo la clave privada del servidor (nunca una NEXT_PUBLIC_, que se
+  // expone en el navegador).
+  const API_KEY = process.env.FOOTBALL_DATA_KEY || '';
 
   if (!API_KEY) {
     return NextResponse.json(

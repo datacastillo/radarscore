@@ -3,16 +3,17 @@ import { Match } from '@/data/mockMatches';
 const getLeagueEmoji = (leagueName?: string): string => {
   if (!leagueName) return '⚽';
   const upper = leagueName.toUpperCase();
-  // "Championship" (2da división inglesa) contiene "CHAMPIONS" como
-  // substring — se revisa ANTES del check de Champions League para que no
-  // se confundan entre sí.
-  if (upper.includes('CHAMPIONSHIP')) return '🏴󠁧󠁢󠁥󠁮󠁧󠁿';
-  if (upper.includes('PREMIER') || upper.includes('GB')) return '🏴󠁧󠁢󠁥󠁮󠁧󠁿';
-  if (upper.includes('LALIGA') || upper.includes('PRIMERA') || upper.includes('ES')) return '🇪🇸';
-  if (upper.includes('CHAMPIONS LEAGUE') || upper.includes('UEFA CHAMPIONS')) return '🇪🇺';
-  if (upper.includes('SERIE A') || upper.includes('IT')) return '🇮🇹';
-  if (upper.includes('LIGA MX') || upper.includes('MX')) return '🇲🇽';
-  if (upper.includes('BUNDESLIGA') || upper.includes('DE')) return '🇩🇪';
+  // Coincidencia por nombre completo (antes se buscaban fragmentos de 2
+  // letras como "ES" o "DE", que coincidían con casi cualquier nombre).
+  if (upper.includes('CHAMPIONS LEAGUE')) return '🇪🇺';
+  if (upper.includes('CHAMPIONSHIP') || upper.includes('PREMIER LEAGUE')) return '🏴󠁧󠁢󠁥󠁮󠁧󠁿';
+  if (upper.includes('LALIGA') || upper.includes('PRIMERA DIVISION') || upper.includes('PRIMERA DIVISIÓN')) return '🇪🇸';
+  if (upper.includes('SERIE A')) return '🇮🇹';
+  if (upper.includes('BUNDESLIGA')) return '🇩🇪';
+  if (upper.includes('LIGUE 1')) return '🇫🇷';
+  if (upper.includes('EREDIVISIE')) return '🇳🇱';
+  if (upper.includes('PRIMEIRA LIGA')) return '🇵🇹';
+  if (upper.includes('LIGA MX')) return '🇲🇽';
   return '⚽';
 };
 
@@ -91,34 +92,21 @@ export async function fetchRealMatches(): Promise<Match[] | null> {
         },
         probs,
         probabilities: probs,
-        stats: {
-          xg: [ai.xGHome ?? 1.5, ai.xGAway ?? 1.1], // real: viene del motor Poisson
-          corners: [
-            ai.corners?.expectedCornersHome ?? 5.5,
-            ai.corners?.expectedCornersAway ?? 4.3,
-          ], // real: viene del motor Poisson
-          // ⚠️ possession y shotsOnTarget NO tienen fuente de datos real
-          // disponible todavía (football-data.org no las expone). Quedan
-          // marcadas explícitamente — pendiente decidir si se ocultan de la
-          // UI o se busca otro proveedor. Ver nota en la auditoría.
-          possession: null,
-          shotsOnTarget: null,
-        },
+        // Sin 'stats': posesión, tiros y córners no tienen fuente real de datos.
         status: m.status || 'SCHEDULED',
         time: timeBadge,
         dateCategory: isToday ? 'HOY' : ('PROXIMOS' as any),
         hasRealStats: Boolean(m.hasRealStats),
         aiPrediction: {
-          recommendation: ai.recommendation || 'Analizando...',
-          // Número puro, sin %. Ver nota en matches_route.ts sobre por qué.
-          confidence: ai.confidence ?? 55,
+          recommendation: ai.recommendation || 'Sin selección (sin datos del modelo)',
+          // Probabilidad del favorito (número puro, sin %). 0 = sin dato.
+          confidence: ai.confidence ?? 0,
           homeWin: ai.homeWin ?? probs.home,
           draw: ai.draw ?? probs.draw,
           awayWin: ai.awayWin ?? probs.away,
           reasoning: ai.reasoning || '',
           xGHome: ai.xGHome,
           xGAway: ai.xGAway,
-          corners: ai.corners,
           topCorrectScores: ai.topCorrectScores,
         },
       };

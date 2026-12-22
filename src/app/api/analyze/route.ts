@@ -6,13 +6,33 @@ import { BedrockRuntimeClient, ConverseCommand } from '@aws-sdk/client-bedrock-r
 const analysisCache = new Map<string, { text: string; timestamp: number }>();
 const CACHE_TTL = 1000 * 60 * 30; // 30 minutos
 
-// Rate limit básico en memoria por usuario (no persiste entre cold starts,
-// pero frena ráfagas de abuso dentro de una misma instancia serverless activa).
+// Respaldo en memoria (no persiste entre cold starts). El límite real vive
+// en Supabase (función check_ai_rate_limit).
 const userRequestLog = new Map<string, number[]>();
 const RATE_LIMIT_MAX = 20; // máx. peticiones
 const RATE_LIMIT_WINDOW_MS = 1000 * 60 * 10; // por cada 10 minutos
 
-function isRateLimited(userId: string): boolean {
+async function isRateLimited(userId: string, token: string): Promise<boolean> {
+  try {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (url && anon && token) {
+      const sb = createClient(url, anon, {
+        global: { headers: { Authorization: `Bearer ${token}` } },
+      });
+      const { data, error } = await sb.rpc('check_ai_rate_limit', {
+        p_max: RATE_LIMIT_MAX,
+        p_window_seconds: RATE_LIMIT_WINDOW_MS / 1000,
+      });
+      if (!error && typeof data === 'boolean') return data;
+    }
+  } catch {
+    // cae al límite en memoria
+  }
+  return isRateLimitedInMemory(userId);
+}
+
+function isRateLimitedInMemory(userId: string): boolean {
   const now = Date.now();
   const timestamps = (userRequestLog.get(userId) || []).filter(
     t => now - t < RATE_LIMIT_WINDOW_MS
@@ -68,8 +88,10 @@ export async function POST(req: Request) {
       );
     }
 
-    // 0.1 Rate limit por usuario ya autenticado
-    if (isRateLimited(user.id)) {
+    // 0.1 Rate limit por usuario ya autenticado (persistente en Supabase;
+    //     si la tabla aún no existe, cae al límite en memoria).
+    const token = (req.headers.get('authorization') || '').replace('Bearer ', '').trim();
+    if (await isRateLimited(user.id, token)) {
       return NextResponse.json(
         { error: 'Demasiadas solicitudes. Intenta de nuevo en unos minutos.' },
         { status: 429 }
@@ -184,7 +206,8 @@ Recomendación algorítmica: "${recommendedPick}"`;
 
         const text = result.output?.message?.content?.[0]?.text?.trim();
         if (text) {
-          textAnalysis = text;
+          // Consistencia con la UI: la página dice "goles esperados", no "xG".
+          textAnalysis = text.replace(/\bxG\b/g, 'goles esperados');
           break;
         }
       } catch (e) {
