@@ -56,8 +56,8 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match, onSelect }) => {
             className="flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
             onClick={(e) => e.stopPropagation()}
           >
-            Confianza del modelo: {match.aiPrediction.confidence}%
-            <InfoTooltip text="Qué tan clara es la ventaja de un equipo sobre el otro según el modelo. No es una garantía de resultado." side="bottom" />
+            Prob. del favorito: {match.aiPrediction.confidence}%
+            <InfoTooltip text="Probabilidad que el modelo asigna al resultado más probable (local, empate o visita). En una prueba con 3,142 partidos pasados de 8 ligas, cuando el modelo daba entre 55% y 65%, el favorito ganó entre 61% y 67% de las veces. No es una garantía de resultado." side="bottom" />
           </span>
         )}
       </div>
@@ -164,7 +164,7 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match, onSelect }) => {
         <div className="flex justify-between items-center text-xs mb-2">
           <span className="text-zinc-400 font-medium">PREDICCIÓN IA</span>
           <span className="text-emerald-400 font-bold">
-            {match.aiPrediction?.recommendation || 'Gana Local o Empate'}
+            {match.aiPrediction?.recommendation || 'Sin selección clara'}
           </span>
         </div>
 

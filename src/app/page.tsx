@@ -315,7 +315,7 @@ export default function DefinitiveHomePage() {
                         {featuredMatch.homeTeam.name} vs {featuredMatch.awayTeam.name}
                       </span>
                       <span className="text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-                        Índice {featuredMatch.aiPrediction?.confidence ?? '—'}% • Goles esp. {featuredMatch.aiPrediction?.xGHome?.toFixed(2) ?? '—'}
+                        Favorito {featuredMatch.aiPrediction?.confidence ?? '—'}% • Goles esp. {featuredMatch.aiPrediction?.xGHome?.toFixed(2) ?? '—'}
                       </span>
                     </div>
                   )}
@@ -431,7 +431,7 @@ export default function DefinitiveHomePage() {
                             <div className="flex items-center gap-2">
                               <h4 className="font-extrabold text-sm text-white">Análisis Predictivo de Algoritmo</h4>
                               <span className="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-black px-2 py-0.5 rounded">
-                                {featuredMatch.aiPrediction?.confidence ?? '—'}% Índice del modelo
+                                {featuredMatch.aiPrediction?.confidence ?? '—'}% Prob. del favorito
                               </span>
                             </div>
                             <p className="text-xs text-gray-400">
@@ -472,7 +472,7 @@ export default function DefinitiveHomePage() {
 
                         {featuredMatch.aiPrediction?.recommendation && (
                           <p className="text-xs text-gray-300 font-medium leading-relaxed pt-1">
-                            <strong className="text-emerald-400">Sugerencia IA:</strong> {featuredMatch.aiPrediction.recommendation}
+                            <strong className="text-emerald-400">Selección del modelo:</strong> {featuredMatch.aiPrediction.recommendation}
                           </p>
                         )}
                       </div>
@@ -524,17 +524,11 @@ export default function DefinitiveHomePage() {
                       </div>
 
                       {liveMatch.aiPrediction?.xGHome !== undefined && (
-                        <div className="grid grid-cols-2 gap-3 pt-2 text-xs">
+                        <div className="grid grid-cols-1 gap-3 pt-2 text-xs">
                           <div className="bg-[#121721] p-2.5 rounded-xl border border-gray-800 text-center">
                             <span className="text-gray-400 block text-[10px]">Goles esperados (modelo)</span>
                             <strong className="text-emerald-400 text-sm">
                               {liveMatch.aiPrediction.xGHome?.toFixed(2)} - {liveMatch.aiPrediction.xGAway?.toFixed(2)}
-                            </strong>
-                          </div>
-                          <div className="bg-[#121721] p-2.5 rounded-xl border border-gray-800 text-center">
-                            <span className="text-gray-400 block text-[10px]">Córners Proyectados</span>
-                            <strong className="text-white text-sm">
-                              {liveMatch.aiPrediction.corners?.expectedCornersTotal ?? '—'}
                             </strong>
                           </div>
                         </div>

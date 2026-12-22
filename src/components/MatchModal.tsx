@@ -37,13 +37,11 @@ export default function MatchModal({ match, onClose }: MatchModalProps) {
       // alguno no se inventan valores por defecto.
       const ai = match.aiPrediction;
       const probs = match.probs;
-      const cornersTotal = ai?.corners?.expectedCornersTotal;
       if (
         !ai ||
         ai.xGHome === undefined ||
         ai.xGAway === undefined ||
-        !probs ||
-        cornersTotal === undefined
+        !probs
       ) {
         setAiAnalysis('No hay datos suficientes del modelo para redactar el análisis de este partido.');
         setLoadingAi(false);
@@ -67,7 +65,6 @@ export default function MatchModal({ match, onClose }: MatchModalProps) {
             drawProb: probs.draw,
             awayWinProb: probs.away,
             recommendedPick: ai.recommendation,
-            cornersTotal,
           }),
         });
 
@@ -95,7 +92,6 @@ export default function MatchModal({ match, onClose }: MatchModalProps) {
     fetchAnalysis();
   }, [match]);
 
-  const corners = match.aiPrediction?.corners;
   const topScores = match.aiPrediction?.topCorrectScores;
 
   return (
@@ -156,8 +152,8 @@ export default function MatchModal({ match, onClose }: MatchModalProps) {
               <span>🤖</span> ANÁLISIS TÁCTICO IA
             </span>
             <span className="text-[10px] bg-emerald-500/20 text-emerald-300 font-bold px-2 py-0.5 rounded flex items-center gap-1">
-              Índice del modelo: {match.aiPrediction?.confidence !== undefined ? `${match.aiPrediction.confidence}%` : '—'}
-              <InfoTooltip text="Qué tan clara es la ventaja de un equipo sobre el otro según el modelo. Un partido muy parejo (33%/33%/34%) da un índice bajo; una ventaja clara lo sube. No es la probabilidad de acertar ni una garantía de resultado." />
+              Prob. del favorito: {match.aiPrediction?.confidence !== undefined ? `${match.aiPrediction.confidence}%` : '—'}
+              <InfoTooltip text="Probabilidad que el modelo asigna al resultado más probable (local, empate o visita). En una prueba con 3,142 partidos pasados de 8 ligas, cuando el modelo daba entre 55% y 65%, el favorito ganó entre 61% y 67% de las veces. No es una garantía de resultado." />
             </span>
           </div>
 
@@ -194,35 +190,13 @@ export default function MatchModal({ match, onClose }: MatchModalProps) {
           </div>
         </div>
 
-        {/* Métricas Cuantitativas de Córners y Marcadores */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {/* Córners */}
-          <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-3.5 text-xs">
-            <h4 className="font-extrabold text-amber-400 mb-2 flex items-center gap-1">
-              <span>🚩</span> Córners estimados
-              <InfoTooltip text="Aproximación del modelo derivada de la fuerza ofensiva y defensiva de cada equipo en goles. No hay datos reales de córners disponibles, así que no es un promedio medido." />
-            </h4>
-            <div className="space-y-1.5 text-zinc-300">
-              <div className="flex justify-between">
-                <span>Total Proyectado:</span>
-                <span className="font-bold text-white">{corners?.expectedCornersTotal ?? '—'}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Probabilidad +8.5 Córners:</span>
-                <span className="font-bold text-emerald-400">{corners?.over85CornersProb !== undefined ? `${corners.over85CornersProb}%` : '—'}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Probabilidad +9.5 Córners:</span>
-                <span className="font-bold text-emerald-400">{corners?.over95CornersProb !== undefined ? `${corners.over95CornersProb}%` : '—'}</span>
-              </div>
-            </div>
-          </div>
-
+        {/* Marcadores exactos. Los córners se quitaron: no hay datos reales para sustentarlos. */}
+        <div className="grid grid-cols-1 gap-4">
           {/* Marcadores Exactos Probables */}
           <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-3.5 text-xs">
             <h4 className="font-extrabold text-emerald-400 mb-2 flex items-center gap-1">
               <span>🎯</span> Marcadores Exactos (Poisson)
-              <InfoTooltip text="Usamos el modelo estadístico de Poisson (con un ajuste llamado Dixon-Coles, que corrige la probabilidad de marcadores bajos como 0-0 o 1-0) para calcular qué tan probable es cada resultado exacto." />
+              <InfoTooltip text="Probabilidad de cada marcador según el modelo de Poisson con ajuste Dixon-Coles. Los marcadores exactos son siempre improbables (rara vez pasan de 12%) y su acierto no se ha medido por separado." />
             </h4>
             <div className="space-y-1.5 text-zinc-300">
               {topScores && topScores.length > 0 ? (

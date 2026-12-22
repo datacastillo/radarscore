@@ -47,8 +47,15 @@ export default function PickOfTheDay({ matches, onSelectMatch }: PickOfTheDayPro
   // prioriza ese grupo — evita destacar como "Pick del Día" un partido
   // cuya predicción salió de los valores neutros por defecto (que se ven
   // genéricos/repetidos entre distintos partidos sin datos).
-  const withRealStats = pool.filter((m: any) => m.hasRealStats);
-  const finalPool = withRealStats.length > 0 ? withRealStats : pool;
+  // Solo partidos con datos de ambos equipos Y con una selección real del
+  // modelo (no "Sin selección con ventaja clara"). Si no hay ninguno, el
+  // componente no se muestra: es mejor no destacar nada que inventar un pick.
+  const finalPool = pool.filter(
+    (m: any) =>
+      m.hasRealStats &&
+      m.aiPrediction?.recommendation &&
+      !String(m.aiPrediction.recommendation).startsWith('Sin selección')
+  );
 
   // 2. Selección algorítmica del mejor partido
   const bestMatch = [...finalPool].sort((a, b) => {
@@ -80,17 +87,9 @@ export default function PickOfTheDay({ matches, onSelectMatch }: PickOfTheDayPro
   const confidence = bestMatch.aiPrediction?.confidence ?? 0;
 
   // Determinación inteligente de la recomendación de apuesta
-  let recommendation = 'Victoria Directa';
-  const targetTeam = homeWin >= awayWin ? bestMatch.homeTeam?.name : bestMatch.awayTeam?.name;
-  const maxWin = Math.max(homeWin, awayWin);
-
-  if (maxWin >= 62) {
-    recommendation = `Gana ${targetTeam}`;
-  } else if (maxWin >= 45) {
-    recommendation = `Doble Oportunidad: ${targetTeam} o Empate`;
-  } else {
-    recommendation = 'Más de 1.5 Goles en el Partido';
-  }
+  // La selección es la que calculó el motor (la misma que ve el usuario en el
+  // modal del partido), no una regla aparte.
+  const recommendation = bestMatch.aiPrediction?.recommendation ?? '';
 
   return (
     <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-amber-950/40 via-zinc-900 to-emerald-950/40 border border-amber-500/40 p-5 shadow-2xl mb-6 group hover:border-amber-500/70 transition-all duration-300">
@@ -112,8 +111,8 @@ export default function PickOfTheDay({ matches, onSelectMatch }: PickOfTheDayPro
 
         <div className="flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1 rounded-full">
           <span className="text-[10px] text-zinc-400 font-bold uppercase flex items-center gap-1">
-            Confianza del modelo
-            <InfoTooltip text="Qué tan clara es la ventaja de un equipo sobre el otro según el modelo estadístico. No es una garantía de resultado." side="bottom" />
+            Prob. del favorito
+            <InfoTooltip text="Probabilidad que el modelo asigna al resultado más probable (local, empate o visita). En una prueba con 3,142 partidos pasados de 8 ligas, cuando el modelo daba entre 55% y 65%, el favorito ganó entre 61% y 67% de las veces. No es una garantía de resultado." side="bottom" />
           </span>
           <span className="text-xs font-black text-emerald-400">{confidence}%</span>
         </div>

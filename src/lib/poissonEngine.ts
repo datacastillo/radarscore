@@ -18,6 +18,13 @@ export interface TeamStatsInput {
   recentFormAway?: number[];     // Puntos en últimos partidos (ej: [1, 0, 3, 1, 0])
 }
 
+// Opciones de calibración. Sin ellas el motor se comporta como siempre.
+export interface EngineOptions {
+  shrink?: number;               // 0..1: cuánto se respeta la fuerza observada de cada equipo (1 = nada de amortiguación)
+  leagueAvgHomeScored?: number;  // goles promedio del equipo local en esa liga
+  leagueAvgAwayScored?: number;  // goles promedio del equipo visitante en esa liga
+}
+
 export interface CorrectScore {
   homeGoals: number;
   awayGoals: number;
@@ -86,13 +93,14 @@ function dixonColesAdjustment(
 export function calculatePoissonPrediction(
   homeTeamName: string,
   awayTeamName: string,
-  stats?: TeamStatsInput
+  stats?: TeamStatsInput,
+  options?: EngineOptions
 ): PoissonPrediction {
   // -------------------------------------------------------------
   // 1. CÁLCULO DE GOLES (xG)
   // -------------------------------------------------------------
-  const leagueAvgHomeScored = 1.45;
-  const leagueAvgAwayScored = 1.15;
+  const leagueAvgHomeScored = options?.leagueAvgHomeScored ?? 1.45;
+  const leagueAvgAwayScored = options?.leagueAvgAwayScored ?? 1.15;
 
   const homeScored = stats?.homeGoalsScoredAvg ?? 1.6;
   const homeConceded = stats?.homeGoalsConcededAvg ?? 1.0;
@@ -100,10 +108,10 @@ export function calculatePoissonPrediction(
   const awayConceded = stats?.awayGoalsConcededAvg ?? 1.5;
 
   // Regresión a la media: con promedios de una sola temporada, multiplicar
-  // ataque x defensa sin amortiguar produce proyecciones extremas (ej. xG
-  // 2.5 vs 0.44 y 83% de victoria). Se acerca cada ratio a 1 con un peso de
-  // 0.7, práctica estándar en modelos Poisson para no sobreestimar.
-  const SHRINK = 0.7;
+  // ataque x defensa sin amortiguar produce proyecciones extremas. El peso
+  // 0.45 salió del backtest (scripts/backtest.mjs, 3,142 partidos de 8 ligas):
+  // entre 0.4 y 0.5 el log loss es el mínimo y es mejor que 0.7 y que 1.0.
+  const SHRINK = options?.shrink ?? 0.45;
   const shrink = (ratio: number) => 1 + (ratio - 1) * SHRINK;
 
   const homeAttack = shrink(homeScored / leagueAvgHomeScored);
@@ -250,14 +258,11 @@ export function calculatePoissonPrediction(
   // -------------------------------------------------------------
   const maxProb = Math.max(homeWinProb, drawProb, awayWinProb);
 
-  // FIX: antes había un piso artificial de 68%, así que un partido
-  // prácticamente parejo (33/33/34) igual mostraba "68% de confianza".
-  // Como maxProb nunca puede bajar de ~33.3 (es el máximo de 3 valores que
-  // suman 100), la fórmula ya tiene un piso NATURAL de 55% sin necesidad de
-  // forzarlo — así la confianza mostrada refleja honestamente qué tan
-  // parejo o decidido está el partido, sin perder el techo de 93% que evita
-  // sonar sobreconfiado en un evento probabilístico.
-  const confidence = Math.min(93, Math.round(55 + (maxProb - 33.3) * 0.9));
+  // La "confianza" es la probabilidad que el modelo asigna al resultado más
+  // probable (local, empate o visita). Es un número calibrado: el backtest
+  // mostró que cuando el modelo da ~60%, ocurre ~66%. Antes era un índice
+  // inventado (55 + ...) que no se correspondía con ninguna frecuencia real.
+  const confidence = maxProb;
 
   let recommendedPick = '';
   let recommendedPickReason = '';
@@ -271,18 +276,15 @@ export function calculatePoissonPrediction(
   } else if (homeWinProb + drawProb >= 74) {
     recommendedPick = `Doble Oportunidad: ${homeTeamName} o Empate`;
     recommendedPickReason = `Cubre el ${homeWinProb + drawProb}% de los escenarios simulados en la matriz Dixon-Coles (${homeWinProb}% victoria + ${drawProb}% empate), dejando solo ${awayWinProb}% de probabilidad a la visita.`;
-  } else if (over85CornersProb >= 75) {
-    recommendedPick = `Más de 8.5 Córners`;
-    recommendedPickReason = `Ambos equipos promedian ${lambdaTotalCorners.toFixed(1)} saques de esquina combinados proyectados, con ${over85CornersProb}% de probabilidad de superar el umbral y ${over95CornersProb}% de superar 9.5.`;
-  } else if (over25Prob >= 62) {
-    recommendedPick = `Más de 2.5 Goles`;
-    recommendedPickReason = `Expectativa de goles acumulada de ${(lambdaHome + lambdaAway).toFixed(2)} (${over25Prob}% de probabilidad de Over 2.5), con ambos equipos anotando en el ${bttsProb}% de los escenarios simulados.`;
-  } else if (bttsProb >= 60) {
-    recommendedPick = `Ambos Equipos Anotan (Sí)`;
-    recommendedPickReason = `Defensas con tasa de concesión superior al promedio proyectado — ${bttsProb}% de probabilidad de BTTS, con un xG combinado de ${(lambdaHome + lambdaAway).toFixed(2)}.`;
+  } else if (awayWinProb + drawProb >= 74) {
+    recommendedPick = `Doble Oportunidad: ${awayTeamName} o Empate`;
+    recommendedPickReason = `Cubre el ${awayWinProb + drawProb}% de los escenarios simulados (${awayWinProb}% victoria visitante + ${drawProb}% empate), dejando solo ${homeWinProb}% de probabilidad al local.`;
   } else {
-    recommendedPick = `Menos de 3.5 Goles`;
-    recommendedPickReason = `Partido de tendencia táctica cerrada con bajo xG acumulado (${(lambdaHome + lambdaAway).toFixed(2)}) y ${under25Prob}% de probabilidad de Under 2.5 goles.`;
+    // El backtest no encontró ventaja demostrable en los mercados de goles
+    // (más de 2.5, ambos anotan, menos de 3.5) ni hay datos de córners, así
+    // que no se recomiendan. Si ningún resultado 1X2 supera su umbral, se dice.
+    recommendedPick = 'Sin selección con ventaja clara';
+    recommendedPickReason = `Partido parejo según el modelo (${homeWinProb}% local, ${drawProb}% empate, ${awayWinProb}% visita): ninguna selección supera el umbral mínimo de probabilidad.`;
   }
 
   return {

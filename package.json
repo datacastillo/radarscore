@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "backtest": "node --experimental-strip-types scripts/backtest.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "^3.1194.0",

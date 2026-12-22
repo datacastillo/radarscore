@@ -5,6 +5,14 @@ import { calculatePoissonPrediction, TeamStatsInput } from '@/lib/poissonEngine'
 // como máximo consultamos standings de N competiciones distintas por request.
 const MAX_STANDINGS_LOOKUPS = 8;
 
+interface StandingsData {
+  teams: Map<number, TeamSeasonStats>;
+  // Promedios de goles por partido de LOCAL y de VISITA en toda la liga,
+  // calculados de las tablas HOME y AWAY; undefined si la tabla no los trae.
+  leagueAvgHome?: number;
+  leagueAvgAway?: number;
+}
+
 interface TeamSeasonStats {
   goalsScoredAvg: number;
   goalsConcededAvg: number;
@@ -19,8 +27,9 @@ interface TeamSeasonStats {
 async function fetchStandingsMap(
   competitionCode: string,
   apiKey: string
-): Promise<Map<number, TeamSeasonStats>> {
+): Promise<StandingsData> {
   const statsMap = new Map<number, TeamSeasonStats>();
+  const result: StandingsData = { teams: statsMap };
 
   try {
     const res = await fetch(
@@ -31,11 +40,31 @@ async function fetchStandingsMap(
       }
     );
 
-    if (!res.ok) return statsMap;
+    if (!res.ok) return result;
 
     const data = await res.json();
     const totalTable = (data.standings || []).find((s: any) => s.type === 'TOTAL');
     const table = totalTable?.table || [];
+
+    // Promedio real de goles de local y de visita en esta liga (tablas HOME y
+    // AWAY). Solo se usa si hay una tabla de liga completa; en copas por
+    // grupos el motor mantiene sus valores por defecto.
+    const sumTable = (type: string) => {
+      const t = (data.standings || []).find((s: any) => s.type === type)?.table || [];
+      let goals = 0;
+      let played = 0;
+      for (const r of t) {
+        goals += r.goalsFor ?? 0;
+        played += r.playedGames ?? 0;
+      }
+      return { teams: t.length, goals, played };
+    };
+    const homeSum = sumTable('HOME');
+    const awaySum = sumTable('AWAY');
+    if (homeSum.teams >= 10 && homeSum.played >= 30 && awaySum.played >= 30) {
+      result.leagueAvgHome = homeSum.goals / homeSum.played;
+      result.leagueAvgAway = awaySum.goals / awaySum.played;
+    }
 
     for (const row of table) {
       const played = row.playedGames || 0;
@@ -61,7 +90,7 @@ async function fetchStandingsMap(
     console.error(`Error al obtener standings de ${competitionCode}:`, err);
   }
 
-  return statsMap;
+  return result;
 }
 
 export async function GET() {
@@ -140,13 +169,13 @@ export async function GET() {
     );
 
     // 2. Traer standings reales de cada competición UNA sola vez, en paralelo
-    const standingsEntries: [string, Map<number, TeamSeasonStats>][] = await Promise.all(
-      uniqueCodes.map(async (code: string): Promise<[string, Map<number, TeamSeasonStats>]> => {
-        const map = await fetchStandingsMap(code, apiKey);
-        return [code, map];
+    const standingsEntries: [string, StandingsData][] = await Promise.all(
+      uniqueCodes.map(async (code: string): Promise<[string, StandingsData]> => {
+        const data = await fetchStandingsMap(code, apiKey);
+        return [code, data];
       })
     );
-    const standingsByCompetition = new Map<string, Map<number, TeamSeasonStats>>(standingsEntries);
+    const standingsByCompetition = new Map<string, StandingsData>(standingsEntries);
 
     // 3. Armar cada partido con predicción REAL (Poisson + Dixon-Coles),
     //    usando goles a favor/en contra y racha reciente de la tabla oficial.
@@ -155,7 +184,8 @@ export async function GET() {
       const awayName = m.awayTeam?.name || 'Visitante';
       const competitionCode = m.competition?.code;
 
-      const teamStatsMap = competitionCode ? standingsByCompetition.get(competitionCode) : undefined;
+      const standings = competitionCode ? standingsByCompetition.get(competitionCode) : undefined;
+      const teamStatsMap = standings?.teams;
       const homeStats = teamStatsMap?.get(m.homeTeam?.id);
       const awayStats = teamStatsMap?.get(m.awayTeam?.id);
 
@@ -175,7 +205,17 @@ export async function GET() {
       // (ej. partido amistoso, copa sin standings), el motor usa sus valores
       // neutros por defecto — nunca inventa una ventaja inexistente, y la
       // confianza sale honestamente más baja.
-      const prediction = calculatePoissonPrediction(homeName, awayName, statsInput);
+      const prediction = calculatePoissonPrediction(
+        homeName,
+        awayName,
+        statsInput,
+        standings?.leagueAvgHome !== undefined && standings?.leagueAvgAway !== undefined
+          ? {
+              leagueAvgHomeScored: standings.leagueAvgHome,
+              leagueAvgAwayScored: standings.leagueAvgAway,
+            }
+          : undefined
+      );
 
       return {
         id: String(m.id),
