@@ -209,7 +209,7 @@ export default function MatchModal({ match, onClose }: MatchModalProps) {
       aria-label={`${match.homeTeam.name} contra ${match.awayTeam.name}`}
     >
       <div
-        className="relative w-full max-w-xl bg-[#080b10] border border-zinc-800/90 rounded-2xl shadow-2xl overflow-y-auto max-h-[92vh]"
+        className="relative w-full max-w-xl bg-[#080b10] border border-zinc-800/90 rounded-2xl shadow-2xl overflow-y-auto custom-scrollbar max-h-[92vh]"
         onClick={e => e.stopPropagation()}
       >
         <button
@@ -328,13 +328,13 @@ export default function MatchModal({ match, onClose }: MatchModalProps) {
             <div className="grid grid-cols-[2.5rem_1fr_2.5rem] items-center gap-2">
               <span className="font-mono tabular-nums text-sm font-black text-emerald-400 text-right">{xgH!.toFixed(2)}</span>
               <div className="grid grid-cols-2 gap-[3px] h-2.5">
-                <div className="bg-zinc-900 rounded-l-full overflow-hidden flex justify-end">
+                <div className="bg-zinc-800/80 rounded-l-full overflow-hidden flex justify-end">
                   <div
                     className="bg-emerald-400 h-full transition-[width] duration-700 ease-out motion-reduce:transition-none"
                     style={{ width: shown ? `${Math.min(100, (xgH! / xgScale) * 100)}%` : '0%' }}
                   />
                 </div>
-                <div className="bg-zinc-900 rounded-r-full overflow-hidden">
+                <div className="bg-zinc-800/80 rounded-r-full overflow-hidden">
                   <div
                     className="bg-amber-400 h-full transition-[width] duration-700 ease-out motion-reduce:transition-none"
                     style={{ width: shown ? `${Math.min(100, (xgA! / xgScale) * 100)}%` : '0%' }}
@@ -390,7 +390,7 @@ export default function MatchModal({ match, onClose }: MatchModalProps) {
                       style={{ width: shown && maxScore > 0 ? `${(sc.probability / maxScore) * 100}%` : '0%' }}
                     />
                   </div>
-                  <span className="font-mono tabular-nums text-xs text-zinc-400 text-right">{sc.probability}%</span>
+                  <span className="font-mono tabular-nums text-xs text-zinc-400 text-right">{Number(sc.probability).toFixed(1)}%</span>
                 </li>
               ))}
             </ul>
