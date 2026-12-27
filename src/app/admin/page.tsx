@@ -31,6 +31,8 @@ interface TicketAdmin {
   comment?: string;
   image_url?: string;
   is_dreamer?: boolean;
+  match_kickoff?: string | null;
+  match_id?: string | null;
   status: string;
   created_at: string;
   profiles?: {
@@ -324,6 +326,11 @@ export default function AdminPanelPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {filteredTickets.map(ticket => {
                 const isDreamerTicket = ticket.is_dreamer || ticket.odds >= 10.0;
+                // Solo se puede dar GANADO/PERDIDO cuando el partido ya terminó
+                // (100 min después del inicio). NULO se puede marcar siempre
+                // (partido suspendido o aplazado).
+                const kickoffMs = ticket.match_kickoff ? new Date(ticket.match_kickoff).getTime() : null;
+                const canResolve = kickoffMs === null || Date.now() >= kickoffMs + 100 * 60 * 1000;
 
                 return (
                   <div 
@@ -406,10 +413,22 @@ export default function AdminPanelPage() {
                       )}
                     </div>
 
+                    {/* Hora de inicio del partido y si fue verificada con datos oficiales */}
+                    <p className="text-[11px] text-slate-500 mt-2">
+                      {kickoffMs
+                        ? `Inicio: ${new Date(kickoffMs).toLocaleString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} · ${ticket.match_id ? 'hora verificada' : 'hora manual (revisar)'}`
+                        : 'Pick anterior sin hora de inicio registrada'}
+                    </p>
+                    {!canResolve && (
+                      <p className="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-lg px-2.5 py-1.5 mt-1.5">
+                        El partido aún no termina. Podrás marcar Ganado o Perdido 100 minutos después del inicio.
+                      </p>
+                    )}
+
                     {/* Acciones de Verificación / Resolución (ahora piden confirmación) */}
                     <div className="pt-3 flex gap-2 border-t border-slate-800/80 mt-2">
                       <button
-                        disabled={resolvingId === ticket.id}
+                        disabled={resolvingId === ticket.id || !canResolve}
                         onClick={() => setPendingAction({ ticket, status: 'WIN' })}
                         className="flex-1 bg-emerald-500/20 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 border border-emerald-500/30 py-2.5 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 disabled:opacity-50 shadow-sm"
                       >
@@ -424,7 +443,7 @@ export default function AdminPanelPage() {
                       </button>
 
                       <button
-                        disabled={resolvingId === ticket.id}
+                        disabled={resolvingId === ticket.id || !canResolve}
                         onClick={() => setPendingAction({ ticket, status: 'LOSS' })}
                         className="flex-1 bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/30 py-2.5 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 disabled:opacity-50"
                       >
