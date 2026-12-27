@@ -175,6 +175,7 @@ async function handle(req: Request, method: 'GET' | 'POST') {
 
   const resolved: ResolvedItem[] = [];
   const skipped = { unsupportedSelection: 0, notFinished: 0, noData: 0 };
+  const unmatched: { id: string; selection: string; home: string; away: string }[] = [];
   const now = new Date().toISOString();
 
   for (const [matchId, group] of byMatch) {
@@ -202,9 +203,15 @@ async function handle(req: Request, method: 'GET' | 'POST') {
         outcome = 'VOID';
       } else if (status === 'FINISHED' && typeof h === 'number' && typeof a === 'number') {
         outcome = evaluateSelection(t.selection, home, away, h, a);
+        // Respaldo: nombres tal como quedaron en el título del pick.
+        if (!outcome && typeof t.match_title === 'string' && t.match_title.includes(' vs ')) {
+          const [th, ta] = t.match_title.split(' vs ');
+          outcome = evaluateSelection(t.selection, th, ta, h, a);
+        }
         scoreText = `${h}-${a}`;
         if (!outcome) {
           skipped.unsupportedSelection += 1;
+          unmatched.push({ id: String(t.id), selection: t.selection, home, away });
           continue;
         }
       } else {
@@ -248,6 +255,7 @@ async function handle(req: Request, method: 'GET' | 'POST') {
     checked: list.length,
     resolved,
     skipped,
+    unmatched,
     errors,
   });
 }

@@ -361,6 +361,15 @@ export default function AdminPanelPage() {
                   ))}
                 </ul>
               )}
+              {autoResult.unmatched?.length > 0 && (
+                <ul className="space-y-1">
+                  {autoResult.unmatched.map((u: any) => (
+                    <li key={u.id} className="bg-[#06080e] border border-amber-500/20 rounded-lg px-3 py-1.5 text-amber-200">
+                      Manual: «{u.selection}» no coincide con {u.home} / {u.away}
+                    </li>
+                  ))}
+                </ul>
+              )}
               {autoResult.errors?.length > 0 && (
                 <p className="text-amber-300">Avisos: {autoResult.errors.join(' | ')}</p>
               )}
