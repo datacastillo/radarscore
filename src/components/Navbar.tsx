@@ -10,6 +10,7 @@ import {
   Users, 
   Trophy, 
   ShieldAlert, 
+  Flag,
   User, 
   LogOut, 
   Zap,
@@ -100,6 +101,7 @@ function NavbarContent() {
 
   if (userProfile?.rol === 'admin') {
     navLinks.push({ name: 'Admin', href: '/admin', icon: ShieldAlert });
+    navLinks.push({ name: 'Reportes', href: '/admin/reportes', icon: Flag });
   }
 
   return (

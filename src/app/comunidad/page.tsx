@@ -8,6 +8,7 @@ import AuthModal from '@/components/AuthModal';
 import CreatePickModal from '@/components/CreatePickModal';
 import InfoTooltip from '@/components/InfoTooltip';
 import MatchModal from '@/components/MatchModal';
+import ReportModal from '@/components/ReportModal';
 import { fetchRealMatches, isBookable } from '@/services/footballApi';
 import { Match } from '@/data/mockMatches';
 import { 
@@ -30,7 +31,8 @@ import {
   Target,
   Bot,
   Calendar,
-  Sparkle
+  Sparkle,
+  Flag
 } from 'lucide-react';
 
 
@@ -91,6 +93,7 @@ export default function ComunidadPage() {
   // Estado para Partidos Reales
   const [realMatches, setRealMatches] = useState<Match[]>([]);
   const [matchTick, setMatchTick] = useState(0);
+  const [reportTicketId, setReportTicketId] = useState<string | null>(null);
   const [loadingMatches, setLoadingMatches] = useState(true);
   const [selectedLeague, setSelectedLeague] = useState<string>('TODAS');
 
@@ -914,6 +917,20 @@ export default function ComunidadPage() {
                     </button>
                   </div>
 
+                  <div className="flex items-center gap-1.5">
+                  {currentUser?.id !== ticket.user_id && (
+                    <button
+                      onClick={() => {
+                        if (!currentUser) setIsAuthModalOpen(true);
+                        else setReportTicketId(String(ticket.id));
+                      }}
+                      aria-label="Reportar este pick"
+                      title="Reportar este pick"
+                      className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
+                    >
+                      <Flag className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                   <button
                     onClick={() => handleCopy(ticket)}
                     className="bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white font-bold px-3 py-1.5 rounded-lg text-xs transition flex items-center gap-1.5 cursor-pointer active:scale-95"
@@ -930,6 +947,7 @@ export default function ComunidadPage() {
                       </>
                     )}
                   </button>
+                  </div>
                 </div>
 
                 {/* Comentarios */}
@@ -1035,6 +1053,10 @@ export default function ComunidadPage() {
         onClose={() => setIsCreateModalOpen(false)}
         onSuccess={() => fetchTickets()}
       />
+
+      {reportTicketId && (
+        <ReportModal ticketId={reportTicketId} onClose={() => setReportTicketId(null)} />
+      )}
 
       {/* MODAL AUTH */}
       <AuthModal
