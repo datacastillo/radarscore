@@ -346,6 +346,46 @@ export default function MatchModal({ match, onClose }: MatchModalProps) {
           </section>
         )}
 
+        {/* Forma reciente: últimos resultados reales de cada equipo */}
+        {((match.homeTeam.last5?.length ?? 0) > 0 || (match.awayTeam.last5?.length ?? 0) > 0) && (
+          <section className="px-5 pb-5">
+            <div className="flex items-center gap-1 text-xs font-bold text-zinc-300 mb-2">
+              Últimos partidos
+              <InfoTooltip text="Resultados reales de los últimos partidos de cada equipo en las competiciones que seguimos (de más reciente a más antiguo). V = victoria, E = empate, D = derrota. Es información de contexto: el modelo de probabilidades no usa estos partidos." />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {[match.homeTeam, match.awayTeam].map((t, idx) => (
+                <div key={idx} className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-3">
+                  <p className="text-[11px] font-bold text-zinc-300 mb-2 truncate">{t.name}</p>
+                  {(t.last5?.length ?? 0) > 0 ? (
+                    <ul className="space-y-1">
+                      {t.last5!.map((x, i) => (
+                        <li key={i} className="flex items-center gap-2 text-[11px]">
+                          <span
+                            className={`w-4 h-4 rounded flex items-center justify-center text-[9px] font-black ${
+                              x.r === 'V'
+                                ? 'bg-emerald-500/20 text-emerald-400'
+                                : x.r === 'E'
+                                ? 'bg-amber-500/20 text-amber-400'
+                                : 'bg-rose-500/20 text-rose-400'
+                            }`}
+                          >
+                            {x.r}
+                          </span>
+                          <span className="font-mono tabular-nums text-zinc-200">{x.score}</span>
+                          <span className="text-zinc-500 truncate">{x.home ? 'vs' : '@'} {x.opp}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-[11px] text-zinc-600">Sin datos recientes.</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* Doble oportunidad */}
         {hasProbs && (
           <section className="px-5 pb-5">

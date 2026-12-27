@@ -5,6 +5,97 @@ import { calculatePoissonPrediction, TeamStatsInput } from '@/lib/poissonEngine'
 // como máximo consultamos standings de N competiciones distintas por request.
 const MAX_STANDINGS_LOOKUPS = 8;
 
+interface RecentResult {
+  r: 'V' | 'E' | 'D';
+  score: string;
+  opp: string;
+  home: boolean;
+  date: string;
+}
+
+// Competiciones del plan gratuito que mostramos. Se piden juntas para que
+// la forma de un equipo incluya también sus partidos de otra competición.
+const TRACKED_CODES = ['PL', 'PD', 'BL1', 'SA', 'FL1', 'ELC', 'DED', 'PPL', 'CL'];
+
+// Últimos 5 resultados REALES de cada equipo, calculados de partidos ya
+// terminados (ventanas de 10 días hacia atrás, ~36 días en total).
+// Si alguna petición falla, simplemente faltan datos: nunca se inventa.
+async function fetchRecentResults(apiKey: string): Promise<Map<number, RecentResult[]>> {
+  const byTeam = new Map<number, RecentResult[]>();
+  const fmt = (d: Date) => d.toISOString().slice(0, 10);
+  const today = new Date();
+
+  const windows = [0, 1, 2, 3].map(i => {
+    const to = new Date(today);
+    to.setUTCDate(to.getUTCDate() - i * 9);
+    const from = new Date(to);
+    from.setUTCDate(from.getUTCDate() - 9);
+    return { from: fmt(from), to: fmt(to) };
+  });
+
+  const seen = new Set<number>();
+  const all: any[] = [];
+
+  const responses = await Promise.all(
+    windows.map(async w => {
+      try {
+        const res = await fetch(
+          `https://api.football-data.org/v4/matches?competitions=${TRACKED_CODES.join(',')}&status=FINISHED&dateFrom=${w.from}&dateTo=${w.to}`,
+          { headers: { 'X-Auth-Token': apiKey }, next: { revalidate: 3600 } }
+        );
+        if (!res.ok) return [];
+        const json = await res.json();
+        return (json.matches || []) as any[];
+      } catch {
+        return [];
+      }
+    })
+  );
+
+  for (const list of responses) {
+    for (const m of list) {
+      if (seen.has(m.id)) continue;
+      seen.add(m.id);
+      all.push(m);
+    }
+  }
+
+  const push = (teamId: number | undefined, entry: RecentResult) => {
+    if (!teamId) return;
+    const arr = byTeam.get(teamId) || [];
+    arr.push(entry);
+    byTeam.set(teamId, arr);
+  };
+
+  for (const m of all) {
+    const h = m.score?.fullTime?.home;
+    const a = m.score?.fullTime?.away;
+    if (typeof h !== 'number' || typeof a !== 'number') continue;
+    const letter = (mine: number, theirs: number): 'V' | 'E' | 'D' =>
+      mine > theirs ? 'V' : mine === theirs ? 'E' : 'D';
+    push(m.homeTeam?.id, {
+      r: letter(h, a),
+      score: `${h}-${a}`,
+      opp: m.awayTeam?.shortName || m.awayTeam?.name || 'Rival',
+      home: true,
+      date: m.utcDate,
+    });
+    push(m.awayTeam?.id, {
+      r: letter(a, h),
+      score: `${a}-${h}`,
+      opp: m.homeTeam?.shortName || m.homeTeam?.name || 'Rival',
+      home: false,
+      date: m.utcDate,
+    });
+  }
+
+  for (const [id, arr] of byTeam) {
+    arr.sort((x, y) => new Date(y.date).getTime() - new Date(x.date).getTime());
+    byTeam.set(id, arr.slice(0, 5));
+  }
+  return byTeam;
+}
+
 interface StandingsData {
   teams: Map<number, TeamSeasonStats>;
   // Promedios de goles por partido de LOCAL y de VISITA en toda la liga,
@@ -177,6 +268,10 @@ export async function GET() {
     );
     const standingsByCompetition = new Map<string, StandingsData>(standingsEntries);
 
+    // 2b. Últimos 5 resultados reales (después de las tablas, para no
+    //     arriesgar el límite de peticiones de lo que alimenta al modelo).
+    const recentByTeam = await fetchRecentResults(apiKey);
+
     // 3. Armar cada partido con predicción REAL (Poisson + Dixon-Coles),
     //    usando goles a favor/en contra y racha reciente de la tabla oficial.
     const realMatches = activeMatches.map((m: any) => {
@@ -226,13 +321,19 @@ export async function GET() {
           name: homeName,
           shortName: m.homeTeam?.shortName || homeName,
           crest: m.homeTeam?.crest || '',
-          form: homeStats?.recentFormLetters || null,
+          form: (recentByTeam.get(m.homeTeam?.id) || []).map(x => x.r).length
+            ? (recentByTeam.get(m.homeTeam?.id) || []).map(x => x.r)
+            : homeStats?.recentFormLetters || null,
+          last5: recentByTeam.get(m.homeTeam?.id) || [],
         },
         awayTeam: {
           name: awayName,
           shortName: m.awayTeam?.shortName || awayName,
           crest: m.awayTeam?.crest || '',
-          form: awayStats?.recentFormLetters || null,
+          form: (recentByTeam.get(m.awayTeam?.id) || []).map(x => x.r).length
+            ? (recentByTeam.get(m.awayTeam?.id) || []).map(x => x.r)
+            : awayStats?.recentFormLetters || null,
+          last5: recentByTeam.get(m.awayTeam?.id) || [],
         },
         score: {
           home: m.score?.fullTime?.home ?? 0,

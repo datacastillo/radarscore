@@ -1,7 +1,17 @@
+// Resultado real de un partido ya jugado, visto desde el equipo.
+export interface RecentResult {
+  r: 'V' | 'E' | 'D'; // victoria, empate, derrota
+  score: string;      // "2-1" (goles del equipo primero)
+  opp: string;        // rival
+  home: boolean;      // true si jugó de local
+  date: string;       // fecha ISO
+}
+
 export interface Team {
   name: string;
   logo: string;
   form: string[];
+  last5?: RecentResult[];
 }
 
 export interface MatchStats {

@@ -11,8 +11,14 @@ interface MatchCardProps {
 
 export const MatchCard: React.FC<MatchCardProps> = ({ match, onSelect }) => {
   // 🛡️ Datos con fallbacks por defecto para garantizar cero errores de renderizado
-  const homeForm = match.homeTeam?.form || ['V', 'E', 'V'];
-  const awayForm = match.awayTeam?.form || ['E', 'V', 'D'];
+  // Racha REAL (últimos resultados). Sin dato: se muestra vacío, nunca una
+  // racha inventada.
+  const homeForm = match.homeTeam?.form || [];
+  const awayForm = match.awayTeam?.form || [];
+  const homeLast = match.homeTeam?.last5 || [];
+  const awayLast = match.awayTeam?.last5 || [];
+  const describe = (x?: { score: string; opp: string; home: boolean }) =>
+    x ? `${x.score} ${x.home ? 'vs' : '@'} ${x.opp}` : undefined;
   
   const homeProb = match.probs?.home ?? match.aiPrediction?.homeWin ?? 0;
   const drawProb = match.probs?.draw ?? match.aiPrediction?.draw ?? 0;
@@ -98,14 +104,19 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match, onSelect }) => {
             {match.homeTeam?.name || 'Local'}
           </span>
           <div className="flex gap-1 text-[9px] font-bold">
-            {homeForm.map((res, i) => (
-              <span
-                key={i}
-                className={`w-4 h-4 rounded flex items-center justify-center ${getFormBg(res)}`}
-              >
-                {res}
-              </span>
-            ))}
+            {homeForm.length > 0 ? (
+              homeForm.map((res, i) => (
+                <span
+                  key={i}
+                  title={describe(homeLast[i])}
+                  className={`w-4 h-4 rounded flex items-center justify-center ${getFormBg(res)}`}
+                >
+                  {res}
+                </span>
+              ))
+            ) : (
+              <span className="text-[10px] font-medium text-zinc-600">Sin racha</span>
+            )}
           </div>
         </div>
 
@@ -147,14 +158,19 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match, onSelect }) => {
             {match.awayTeam?.name || 'Visitante'}
           </span>
           <div className="flex gap-1 text-[9px] font-bold">
-            {awayForm.map((res, i) => (
-              <span
-                key={i}
-                className={`w-4 h-4 rounded flex items-center justify-center ${getFormBg(res)}`}
-              >
-                {res}
-              </span>
-            ))}
+            {awayForm.length > 0 ? (
+              awayForm.map((res, i) => (
+                <span
+                  key={i}
+                  title={describe(awayLast[i])}
+                  className={`w-4 h-4 rounded flex items-center justify-center ${getFormBg(res)}`}
+                >
+                  {res}
+                </span>
+              ))
+            ) : (
+              <span className="text-[10px] font-medium text-zinc-600">Sin racha</span>
+            )}
           </div>
         </div>
       </div>

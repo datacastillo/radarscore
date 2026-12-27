@@ -80,11 +80,13 @@ export async function fetchRealMatches(): Promise<Match[] | null> {
           // Racha real si football-data la proporcionó para esta competición;
           // si no está disponible, queda vacía (no se inventa una racha falsa).
           form: m.homeTeam?.form || [],
+          last5: m.homeTeam?.last5 || [],
         },
         awayTeam: {
           name: awayName,
           logo: m.awayTeam?.crest || '',
           form: m.awayTeam?.form || [],
+          last5: m.awayTeam?.last5 || [],
         },
         score: {
           home: m.score?.home ?? 0,
