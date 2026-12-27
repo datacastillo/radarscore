@@ -31,8 +31,6 @@ interface TicketAdmin {
   comment?: string;
   image_url?: string;
   is_dreamer?: boolean;
-  match_kickoff?: string | null;
-  match_id?: string | null;
   status: string;
   created_at: string;
   profiles?: {
@@ -55,6 +53,35 @@ export default function AdminPanelPage() {
   const [filterMatch, setFilterMatch] = useState('');
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+
+  // Resolución automática (vista previa / ejecutar)
+  const [autoLoading, setAutoLoading] = useState<'preview' | 'run' | null>(null);
+  const [autoResult, setAutoResult] = useState<any>(null);
+  const [autoError, setAutoError] = useState<string | null>(null);
+
+  const runAuto = async (dry: boolean) => {
+    setAutoLoading(dry ? 'preview' : 'run');
+    setAutoError(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch('/api/cron/resolve-tickets', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session?.access_token || ''}`,
+        },
+        body: JSON.stringify({ dry }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Error al resolver.');
+      setAutoResult(json);
+      if (!dry) fetchPendingTickets(false);
+    } catch (e: any) {
+      setAutoError(e?.message || 'Error al resolver.');
+    } finally {
+      setAutoLoading(null);
+    }
+  };
 
   // Ticket + estatus en espera de confirmación antes de aplicarse
   const [pendingAction, setPendingAction] = useState<{
@@ -281,6 +308,66 @@ export default function AdminPanelPage() {
           </button>
         </div>
 
+        {/* Resolución automática */}
+        <div className="bg-[#0c0f17] border border-slate-800/90 rounded-2xl p-4 space-y-3 shadow-md">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-black text-white">Resolución automática</h2>
+              <p className="text-[11px] text-slate-400 max-w-xl mt-0.5">
+                Resuelve solos los picks de partidos oficiales que ya terminaron y usan una selección estándar
+                (Gana X, Empate, X o empate, Más o Menos de 2.5, Ambos anotan). El resto sigue siendo manual.
+              </p>
+            </div>
+            <div className="flex gap-2 shrink-0">
+              <button
+                disabled={autoLoading !== null}
+                onClick={() => runAuto(true)}
+                className="bg-[#06080e] hover:bg-slate-800 text-slate-300 font-bold px-4 py-2 rounded-xl text-xs border border-slate-800 transition cursor-pointer disabled:opacity-50"
+              >
+                {autoLoading === 'preview' ? 'Revisando…' : 'Vista previa'}
+              </button>
+              <button
+                disabled={autoLoading !== null}
+                onClick={() => runAuto(false)}
+                className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-4 py-2 rounded-xl text-xs transition cursor-pointer disabled:opacity-50"
+              >
+                {autoLoading === 'run' ? 'Resolviendo…' : 'Resolver ahora'}
+              </button>
+            </div>
+          </div>
+
+          {autoError && (
+            <p className="text-[11px] text-rose-300 bg-rose-500/10 border border-rose-500/25 rounded-lg px-3 py-2" role="alert">
+              {autoError}
+            </p>
+          )}
+
+          {autoResult && (
+            <div className="text-[11px] text-slate-300 space-y-1.5">
+              <p className="font-bold text-slate-200">
+                {autoResult.dry ? 'Vista previa (no se cambió nada)' : 'Resuelto'}: {autoResult.resolved.length} de {autoResult.checked} picks revisados.
+                {' '}Sin terminar: {autoResult.skipped.notFinished} · Selección no estándar: {autoResult.skipped.unsupportedSelection} · Sin datos: {autoResult.skipped.noData}
+              </p>
+              {autoResult.resolved.length > 0 && (
+                <ul className="space-y-1">
+                  {autoResult.resolved.map((r: any) => (
+                    <li key={r.id} className="bg-[#06080e] border border-slate-800 rounded-lg px-3 py-1.5">
+                      <span className="font-bold text-slate-100">{r.match}</span>
+                      {r.score ? ` · ${r.score}` : ''} · {r.selection} →{' '}
+                      <span className={r.outcome === 'WIN' ? 'text-emerald-400 font-bold' : r.outcome === 'LOSS' ? 'text-rose-400 font-bold' : 'text-slate-400 font-bold'}>
+                        {r.outcome === 'WIN' ? 'GANADO' : r.outcome === 'LOSS' ? 'PERDIDO' : 'NULO'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {autoResult.errors?.length > 0 && (
+                <p className="text-amber-300">Avisos: {autoResult.errors.join(' | ')}</p>
+              )}
+            </div>
+          )}
+        </div>
+
         {/* Bar de Filtros y Contador */}
         <div className="bg-[#0c0f17] border border-slate-800/90 rounded-2xl p-3 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-md">
           <div className="relative w-full sm:w-80">
@@ -326,11 +413,6 @@ export default function AdminPanelPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {filteredTickets.map(ticket => {
                 const isDreamerTicket = ticket.is_dreamer || ticket.odds >= 10.0;
-                // Solo se puede dar GANADO/PERDIDO cuando el partido ya terminó
-                // (100 min después del inicio). NULO se puede marcar siempre
-                // (partido suspendido o aplazado).
-                const kickoffMs = ticket.match_kickoff ? new Date(ticket.match_kickoff).getTime() : null;
-                const canResolve = kickoffMs === null || Date.now() >= kickoffMs + 100 * 60 * 1000;
 
                 return (
                   <div 
@@ -413,22 +495,10 @@ export default function AdminPanelPage() {
                       )}
                     </div>
 
-                    {/* Hora de inicio del partido y si fue verificada con datos oficiales */}
-                    <p className="text-[11px] text-slate-500 mt-2">
-                      {kickoffMs
-                        ? `Inicio: ${new Date(kickoffMs).toLocaleString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} · ${ticket.match_id ? 'hora verificada' : 'hora manual (revisar)'}`
-                        : 'Pick anterior sin hora de inicio registrada'}
-                    </p>
-                    {!canResolve && (
-                      <p className="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-lg px-2.5 py-1.5 mt-1.5">
-                        El partido aún no termina. Podrás marcar Ganado o Perdido 100 minutos después del inicio.
-                      </p>
-                    )}
-
                     {/* Acciones de Verificación / Resolución (ahora piden confirmación) */}
                     <div className="pt-3 flex gap-2 border-t border-slate-800/80 mt-2">
                       <button
-                        disabled={resolvingId === ticket.id || !canResolve}
+                        disabled={resolvingId === ticket.id}
                         onClick={() => setPendingAction({ ticket, status: 'WIN' })}
                         className="flex-1 bg-emerald-500/20 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 border border-emerald-500/30 py-2.5 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 disabled:opacity-50 shadow-sm"
                       >
@@ -443,7 +513,7 @@ export default function AdminPanelPage() {
                       </button>
 
                       <button
-                        disabled={resolvingId === ticket.id || !canResolve}
+                        disabled={resolvingId === ticket.id}
                         onClick={() => setPendingAction({ ticket, status: 'LOSS' })}
                         className="flex-1 bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/30 py-2.5 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 disabled:opacity-50"
                       >
