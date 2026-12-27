@@ -93,8 +93,8 @@ function NavbarContent() {
   // hacia /partidos, así que esa página (predicciones IA, Pick del Día,
   // tabla de posiciones) era inalcanzable salvo escribiendo la URL a mano.
   const navLinks = [
-    { name: 'Partidos', href: '/partidos', icon: Calendar },
     { name: 'Comunidad', href: '/comunidad', icon: Users },
+    { name: 'Partidos', href: '/partidos', icon: Calendar },
     { name: 'Ranking', href: '/ranking', icon: Trophy },
   ];
 

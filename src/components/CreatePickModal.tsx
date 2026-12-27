@@ -1,24 +1,19 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { 
-  X, 
-  Loader2, 
-  TrendingUp, 
-  Target, 
-  DollarSign, 
-  MessageSquare,
+import {
+  X,
+  Loader2,
   Sparkles,
-  Trophy,
-  Activity,
-  Zap,
-  ArrowUpRight,
   Camera,
   Upload,
   Rocket,
   ShieldCheck,
-  AlertCircle
+  AlertCircle,
+  Search,
+  Check,
+  Clock,
 } from 'lucide-react';
 
 interface CreatePickModalProps {
@@ -34,6 +29,7 @@ interface OfficialMatch {
   utcDate: string;
   homeTeam: { name: string };
   awayTeam: { name: string };
+  aiPrediction?: { recommendation?: string };
 }
 
 const POPULAR_LEAGUES = [
@@ -80,6 +76,30 @@ function parseOddsInput(input: string): { decimal: number; isDreamer: boolean } 
   return { decimal: finalDecimal, isDreamer };
 }
 
+
+const STAKE_PRESETS = [50, 100, 200, 500, 1000];
+
+const formatKickoff = (iso: string) =>
+  new Date(iso).toLocaleString('es-MX', {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+function SectionTitle({ n, title, hint }: { n: number; title: string; hint?: string }) {
+  return (
+    <div className="flex items-baseline gap-2.5">
+      <span className="w-5 h-5 shrink-0 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[11px] font-black flex items-center justify-center">
+        {n}
+      </span>
+      <h3 className="text-sm font-extrabold text-white">{title}</h3>
+      {hint && <span className="text-[11px] text-gray-500">{hint}</span>}
+    </div>
+  );
+}
+
 export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePickModalProps) {
   const [loading, setLoading] = useState(false);
   const [league, setLeague] = useState('Liga MX');
@@ -89,11 +109,14 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
   const [oddsInput, setOddsInput] = useState('');
   const [stake, setStake] = useState('100');
   const [comment, setComment] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
 
   // Partido oficial (con hora de inicio verificada) o ingreso manual
   const [officialMatches, setOfficialMatches] = useState<OfficialMatch[]>([]);
   const [matchesLoading, setMatchesLoading] = useState(false);
   const [selectedMatchId, setSelectedMatchId] = useState('');
+  const [manual, setManual] = useState(false);
+  const [matchQuery, setMatchQuery] = useState('');
   const [kickoffInput, setKickoffInput] = useState('');
 
   // Estados para imagen/captura de pantalla
@@ -114,14 +137,16 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
         const list: OfficialMatch[] = Array.isArray(data) ? data : [];
         const now = Date.now();
         setOfficialMatches(
-          list.filter(
-            (m) =>
-              m?.id &&
-              m?.utcDate &&
-              m?.homeTeam?.name &&
-              m?.awayTeam?.name &&
-              new Date(m.utcDate).getTime() > now
-          )
+          list
+            .filter(
+              (m) =>
+                m?.id &&
+                m?.utcDate &&
+                m?.homeTeam?.name &&
+                m?.awayTeam?.name &&
+                new Date(m.utcDate).getTime() > now
+            )
+            .sort((x, y) => new Date(x.utcDate).getTime() - new Date(y.utcDate).getTime())
         );
       })
       .catch(() => {
@@ -134,6 +159,16 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
       cancelled = true;
     };
   }, [isOpen]);
+
+  const filteredMatches = useMemo(() => {
+    const q = matchQuery.trim().toLowerCase();
+    const list = q
+      ? officialMatches.filter((m) =>
+          `${m.homeTeam.name} ${m.awayTeam.name} ${m.league}`.toLowerCase().includes(q)
+        )
+      : officialMatches;
+    return list.slice(0, 40);
+  }, [officialMatches, matchQuery]);
 
   if (!isOpen) return null;
 
@@ -153,6 +188,24 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
   const potentialReturn = parsedOdds > 0 && parsedStake > 0 ? potentialReturnVal.toFixed(2) : '0.00';
   const netProfit = parsedOdds > 0 && parsedStake > 0 ? netProfitVal.toFixed(2) : '0.00';
 
+  // Selecciones rápidas
+  const home = selectedOfficial?.homeTeam.name;
+  const away = selectedOfficial?.awayTeam.name;
+  const quickPicks = selectedOfficial
+    ? [
+        `Gana ${home}`,
+        'Empate',
+        `Gana ${away}`,
+        `${home} o empate`,
+        `${away} o empate`,
+        'Más de 2.5 goles',
+        'Menos de 2.5 goles',
+        'Ambos anotan',
+      ]
+    : ['Gana local', 'Empate', 'Gana visita', 'Más de 2.5 goles', 'Ambos anotan'];
+  const modelPick = selectedOfficial?.aiPrediction?.recommendation;
+  const hasModelPick = Boolean(modelPick) && !String(modelPick).startsWith('Sin selección');
+
   const resetForm = () => {
     setMatchTitle('');
     setSelection('');
@@ -165,7 +218,10 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
     setImagePreview(null);
     setImageError(null);
     setSelectedMatchId('');
+    setManual(false);
+    setMatchQuery('');
     setKickoffInput('');
+    setFormError(null);
   };
 
   const handleClose = () => {
@@ -182,7 +238,7 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
     // Validar tipo de archivo: solo imágenes reales, nada de PDFs, ejecutables, etc.
     if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
       setImageError('Solo se permiten imágenes JPG, PNG, WEBP o GIF.');
-      e.target.value = ''; // limpia el input para poder reintentar con el mismo archivo si corrige
+      e.target.value = '';
       return;
     }
 
@@ -203,14 +259,20 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
+
+    if (!selectedOfficial && !manual) {
+      setFormError('Elige un partido de la lista, o usa "Mi partido no está en la lista".');
+      return;
+    }
 
     if (parsedOdds <= 1) {
-      alert('Ingresa un momio o cuota válida mayor a 1.00 (ej. +150 o 1.85)');
+      setFormError('Ingresa un momio o cuota válida mayor a 1.00 (ej. +150 o 1.85).');
       return;
     }
 
     if (parsedStake <= 0) {
-      alert('Ingresa un monto de apuesta válido.');
+      setFormError('Ingresa un monto de apuesta válido.');
       return;
     }
 
@@ -223,11 +285,11 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
       : null;
 
     if (!kickoffDate || Number.isNaN(kickoffDate.getTime())) {
-      alert('Indica la fecha y hora de inicio del partido.');
+      setFormError('Indica la fecha y hora de inicio del partido.');
       return;
     }
     if (kickoffDate.getTime() <= Date.now()) {
-      alert('Este partido ya comenzó. Solo se pueden publicar picks antes del inicio.');
+      setFormError('Este partido ya comenzó. Solo se pueden publicar picks antes del inicio.');
       return;
     }
 
@@ -237,7 +299,7 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
       const { data: { user } } = await supabase.auth.getUser();
 
       if (!user) {
-        alert('Debes iniciar sesión para publicar un pronóstico.');
+        setFormError('Debes iniciar sesión para publicar un pronóstico.');
         setLoading(false);
         return;
       }
@@ -299,334 +361,408 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
       if (onSuccess) onSuccess();
       onClose();
     } catch (err: any) {
-      alert('Error al publicar el pick: ' + (err.message || err));
+      setFormError('No se pudo publicar el pick: ' + (err.message || err));
     } finally {
       setLoading(false);
     }
   };
 
+  const inputBase =
+    'w-full bg-[#161C26] border border-gray-800 rounded-xl p-2.5 text-white placeholder-gray-600 focus:outline-none focus:border-emerald-500 text-xs';
+
   return (
-    <div 
+    <div
       onClick={(e) => e.target === e.currentTarget && handleClose()}
-      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-fadeIn"
+      className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-black/80 backdrop-blur-sm animate-fadeIn"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Publicar pick"
     >
-      {/* Contenedor Principal */}
-      <div className="bg-[#0F141C] border border-emerald-500/20 w-full max-w-lg rounded-3xl p-5 sm:p-6 space-y-4 shadow-[0_0_50px_rgba(16,185,129,0.1)] relative text-white max-h-[90vh] overflow-y-auto custom-scrollbar">
-        
-        {/* Luz ambiental sutil */}
-        <div className="absolute -top-20 -left-20 w-48 h-48 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-
+      <div className="bg-[#0F141C] border border-emerald-500/20 w-full max-w-xl sm:rounded-3xl rounded-t-3xl shadow-[0_0_50px_rgba(16,185,129,0.1)] relative text-white max-h-[94vh] sm:max-h-[90vh] flex flex-col">
         {/* Encabezado */}
-        <div className="flex items-center justify-between border-b border-gray-800/80 pb-3 relative z-10">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
-              <Zap className="w-4 h-4 fill-emerald-400" />
-            </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-black text-white tracking-tight">Publicar Pronóstico</h2>
-              <p className="text-[11px] text-gray-400 font-medium">Comparte tu visión o boleto real con la comunidad</p>
-            </div>
+        <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-3 border-b border-gray-800/80">
+          <div>
+            <h2 className="text-lg font-black text-white tracking-tight">Publicar pick</h2>
+            <p className="text-[11px] text-gray-400 mt-0.5">
+              Se sella antes del partido y no se puede editar ni borrar.
+            </p>
           </div>
-
           <button
             type="button"
             onClick={handleClose}
-            className="text-gray-400 hover:text-white p-2 rounded-xl bg-gray-800/40 hover:bg-gray-800 transition cursor-pointer"
+            aria-label="Cerrar"
+            className="text-gray-400 hover:text-white p-2 rounded-xl bg-gray-800/40 hover:bg-gray-800 transition cursor-pointer focus-visible:outline-2 focus-visible:outline-emerald-400"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* BANNER DE TRANSPARENCIA */}
-        <div className="bg-amber-500/10 border border-amber-500/25 rounded-2xl p-3 flex items-start gap-2.5 text-[11px] text-amber-200/90 leading-relaxed relative z-10">
-          <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-          <div>
-            <span className="font-extrabold text-amber-300 block mb-0.5">Política de Juego Limpio</span>
-            La cuota y selección ingresadas deben coincidir exactamente con las de tu boleto. Picks alterados serán anulados por la administración.
-          </div>
-        </div>
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col text-xs">
+          <div className="flex-1 overflow-y-auto custom-scrollbar px-5 py-4 space-y-6">
+            {/* Juego limpio: una línea */}
+            <div className="flex items-start gap-2 text-[11px] text-amber-200/90 leading-relaxed bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-2">
+              <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0 mt-px" />
+              <span>La cuota y la selección deben coincidir con tu boleto. Los picks alterados se anulan.</span>
+            </div>
 
-        {/* Formulario */}
-        <form onSubmit={handleSubmit} className="space-y-3.5 text-xs relative z-10">
-          
-          {/* Partido oficial: la hora de inicio queda verificada */}
-          <div className="space-y-2">
-            <label className="text-gray-300 font-extrabold flex items-center gap-1.5 text-xs">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" /> Partido oficial
-            </label>
-            <select
-              value={selectedMatchId}
-              onChange={(e) => setSelectedMatchId(e.target.value)}
-              className="w-full bg-[#161C26] border border-gray-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-500 font-semibold text-xs"
-            >
-              <option value="">
-                {matchesLoading ? 'Cargando partidos…' : 'Mi partido no está en la lista (ingreso manual)'}
-              </option>
-              {officialMatches.map((m) => (
-                <option key={String(m.id)} value={String(m.id)}>
-                  {m.homeTeam.name} vs {m.awayTeam.name} ·{' '}
-                  {new Date(m.utcDate).toLocaleString('es-MX', {
-                    day: '2-digit',
-                    month: 'short',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}{' '}
-                  · {m.league}
-                </option>
-              ))}
-            </select>
+            {/* 1. Partido */}
+            <section className="space-y-3">
+              <SectionTitle n={1} title="Elige el partido" />
 
-            {selectedOfficial ? (
-              <p className="text-[11px] text-emerald-300/90">
-                Partido y hora de inicio verificados con datos oficiales.
-              </p>
-            ) : (
-              <div className="space-y-1.5">
-                <label className="text-gray-300 font-bold text-xs block">
-                  Fecha y hora de inicio del partido
-                </label>
-                <input
-                  type="datetime-local"
-                  value={kickoffInput}
-                  onChange={(e) => setKickoffInput(e.target.value)}
-                  required
-                  className="w-full bg-[#161C26] border border-gray-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-500 font-mono text-xs"
-                />
-                <p className="text-[11px] text-gray-500">
-                  Los picks manuales se marcan como no verificados y la administración puede anularlos si la hora no coincide.
-                </p>
+              {!manual && (
+                <>
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={matchQuery}
+                      onChange={(e) => setMatchQuery(e.target.value)}
+                      placeholder="Buscar equipo o liga"
+                      className={`${inputBase} pl-9`}
+                    />
+                  </div>
+
+                  <div className="max-h-52 overflow-y-auto custom-scrollbar space-y-1.5 pr-1">
+                    {matchesLoading ? (
+                      <div className="space-y-1.5 animate-pulse">
+                        {[0, 1, 2].map((i) => (
+                          <div key={i} className="h-12 rounded-xl bg-[#161C26]" />
+                        ))}
+                      </div>
+                    ) : filteredMatches.length === 0 ? (
+                      <p className="text-[11px] text-gray-500 py-2">
+                        {officialMatches.length === 0
+                          ? 'No hay partidos oficiales próximos. Puedes ingresar el tuyo manualmente.'
+                          : 'Ningún partido coincide con tu búsqueda.'}
+                      </p>
+                    ) : (
+                      filteredMatches.map((m) => {
+                        const selected = String(m.id) === selectedMatchId;
+                        return (
+                          <button
+                            key={String(m.id)}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => {
+                              setSelectedMatchId(String(m.id));
+                              setSelection('');
+                              setFormError(null);
+                            }}
+                            className={`w-full text-left rounded-xl border px-3 py-2 transition cursor-pointer focus-visible:outline-2 focus-visible:outline-emerald-400 ${
+                              selected
+                                ? 'border-emerald-500/60 bg-emerald-500/10'
+                                : 'border-gray-800 bg-[#161C26] hover:border-gray-700'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-[12px] text-white truncate">
+                                {m.homeTeam.name} <span className="text-gray-500 font-medium">vs</span> {m.awayTeam.name}
+                              </span>
+                              {selected && <Check className="w-4 h-4 text-emerald-400 shrink-0" />}
+                            </div>
+                            <div className="flex items-center gap-2 mt-0.5 text-[10px] text-gray-400">
+                              <Clock className="w-3 h-3" />
+                              <span>{formatKickoff(m.utcDate)}</span>
+                              <span className="text-gray-600">·</span>
+                              <span className="truncate">{m.league}</span>
+                            </div>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  {selectedOfficial && (
+                    <p className="text-[11px] text-emerald-300/90 flex items-center gap-1.5">
+                      <ShieldCheck className="w-3.5 h-3.5" /> Partido y hora de inicio verificados con datos oficiales.
+                    </p>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setManual(true);
+                      setSelectedMatchId('');
+                      setFormError(null);
+                    }}
+                    className="w-full rounded-xl border border-dashed border-gray-700 hover:border-gray-500 text-gray-400 hover:text-gray-200 py-2 text-[11px] font-semibold transition cursor-pointer"
+                  >
+                    Mi partido no está en la lista
+                  </button>
+                </>
+              )}
+
+              {manual && (
+                <div className="space-y-3 rounded-xl border border-gray-800 bg-[#121821] p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-gray-300">Ingreso manual</span>
+                    <button
+                      type="button"
+                      onClick={() => setManual(false)}
+                      className="text-[11px] text-emerald-400 hover:text-emerald-300 font-semibold cursor-pointer"
+                    >
+                      Volver a la lista
+                    </button>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-gray-300 font-bold block">Partido</label>
+                    <input
+                      type="text"
+                      value={matchTitle}
+                      onChange={(e) => setMatchTitle(e.target.value)}
+                      placeholder="Ej. Santos vs América"
+                      required
+                      className={inputBase}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-gray-300 font-bold block">Fecha y hora de inicio</label>
+                    <input
+                      type="datetime-local"
+                      value={kickoffInput}
+                      onChange={(e) => setKickoffInput(e.target.value)}
+                      required
+                      className={`${inputBase} font-mono`}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-gray-300 font-bold block">Torneo / Liga</label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[...POPULAR_LEAGUES, 'Otra'].map((item) => (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => setLeague(item)}
+                          className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition border cursor-pointer ${
+                            league === item
+                              ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40'
+                              : 'bg-[#161C26] text-gray-400 border-gray-800 hover:border-gray-700 hover:text-gray-200'
+                          }`}
+                        >
+                          {item === 'Otra' ? '+ Otra' : item}
+                        </button>
+                      ))}
+                    </div>
+                    {league === 'Otra' && (
+                      <input
+                        type="text"
+                        placeholder="Nombre de la liga..."
+                        value={customLeague}
+                        onChange={(e) => setCustomLeague(e.target.value)}
+                        required
+                        className={`${inputBase} mt-1.5`}
+                      />
+                    )}
+                  </div>
+
+                  <p className="text-[11px] text-gray-500">
+                    Los picks manuales se marcan como no verificados y la administración puede anularlos si la hora no coincide.
+                  </p>
+                </div>
+              )}
+            </section>
+
+            {/* 2. Tu pick */}
+            <section className="space-y-3">
+              <SectionTitle n={2} title="Tu pick" />
+
+              <div className="flex flex-wrap gap-1.5">
+                {quickPicks.map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    aria-pressed={selection === q}
+                    onClick={() => setSelection(q)}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition border cursor-pointer ${
+                      selection === q
+                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50'
+                        : 'bg-[#161C26] text-gray-300 border-gray-800 hover:border-gray-600'
+                    }`}
+                  >
+                    {q}
+                  </button>
+                ))}
               </div>
-            )}
-            <p className="text-[11px] text-gray-500">
-              Solo se aceptan picks antes del inicio del partido. Una vez publicado, no se puede editar ni borrar.
-            </p>
-          </div>
 
-          {/* Ligas Selector */}
-          {!selectedOfficial && (
-          <div className="space-y-2">
-            <label className="text-gray-300 font-extrabold flex items-center gap-1.5 text-xs">
-              <Trophy className="w-3.5 h-3.5 text-amber-400" /> Torneo / Liga
-            </label>
-            
-            <div className="flex flex-wrap gap-1.5">
-              {POPULAR_LEAGUES.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => setLeague(item)}
-                  className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition border cursor-pointer ${
-                    league === item
-                      ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40 shadow-sm'
-                      : 'bg-[#161C26] text-gray-400 border-gray-800 hover:border-gray-700 hover:text-gray-200'
-                  }`}
-                >
-                  {item}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => setLeague('Otra')}
-                className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition border cursor-pointer ${
-                  league === 'Otra'
-                    ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40'
-                    : 'bg-[#161C26] text-gray-400 border-gray-800 hover:border-gray-700'
-                }`}
-              >
-                + Otra
-              </button>
-            </div>
-
-            {league === 'Otra' && (
-              <input
-                type="text"
-                placeholder="Nombre de la liga..."
-                value={customLeague}
-                onChange={(e) => setCustomLeague(e.target.value)}
-                required
-                className="w-full mt-2 bg-[#161C26] border border-gray-800 rounded-xl p-3 text-white placeholder-gray-600 focus:outline-none focus:border-emerald-500"
-              />
-            )}
-          </div>
-          )}
-
-          {/* Encuentro y Selección */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <label className="text-gray-300 font-bold flex items-center gap-1.5">
-                <Activity className="w-3.5 h-3.5 text-cyan-400" /> Partido / Evento
-              </label>
-              <input
-                type="text"
-                value={selectedOfficial ? officialTitle : matchTitle}
-                onChange={(e) => setMatchTitle(e.target.value)}
-                readOnly={Boolean(selectedOfficial)}
-                placeholder="Ej. Santos vs América"
-                required
-                className="w-full bg-[#161C26] border border-gray-800 rounded-xl p-2.5 text-white placeholder-gray-600 focus:outline-none focus:border-emerald-500 font-semibold text-xs"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-gray-300 font-bold flex items-center gap-1.5">
-                <Target className="w-3.5 h-3.5 text-emerald-400" /> Tu Selección
-              </label>
               <input
                 type="text"
                 value={selection}
                 onChange={(e) => setSelection(e.target.value)}
-                placeholder="Ej. Ambos Anotan"
+                placeholder="O escribe tu selección. Ej. Ambos anotan y más de 2.5"
                 required
-                className="w-full bg-[#161C26] border border-gray-800 rounded-xl p-2.5 text-white placeholder-gray-600 focus:outline-none focus:border-emerald-500 font-semibold text-xs"
+                className={`${inputBase} font-semibold`}
               />
-            </div>
-          </div>
 
-          {/* Cuota / Momio & Stake */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <label className="text-gray-300 font-bold flex items-center justify-between text-xs">
-                <span className="flex items-center gap-1.5">
-                  <TrendingUp className="w-3.5 h-3.5 text-amber-400" /> Momio / Cuota
-                </span>
-                {isDreamer && (
-                  <span className="text-[9px] text-amber-300 bg-amber-500/20 px-1.5 py-0.5 rounded font-mono font-bold flex items-center gap-0.5">
-                    <Rocket className="w-2.5 h-2.5" /> SOÑADOR
-                  </span>
-                )}
-              </label>
-              <input
-                type="text"
-                value={oddsInput}
-                onChange={(e) => setOddsInput(e.target.value)}
-                placeholder="Ej. +250 o 1.85"
-                required
-                className="w-full bg-[#161C26] border border-gray-800 rounded-xl p-2.5 text-white placeholder-gray-600 focus:outline-none focus:border-emerald-500 font-mono font-bold text-xs"
-              />
-            </div>
+              {hasModelPick && (
+                <button
+                  type="button"
+                  onClick={() => setSelection(modelPick!)}
+                  className="text-[11px] text-gray-400 hover:text-emerald-300 transition cursor-pointer text-left"
+                >
+                  El modelo marca: <span className="font-bold text-emerald-400">{modelPick}</span>. Toca para usarlo.
+                </button>
+              )}
 
-            <div className="space-y-1.5">
-              <label className="text-gray-300 font-bold flex items-center gap-1.5">
-                <DollarSign className="w-3.5 h-3.5 text-emerald-400" /> Stake / Monto
-              </label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-emerald-400 font-mono font-black">$</span>
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={stake}
-                  onChange={(e) => setStake(e.target.value)}
-                  placeholder="100"
-                  required
-                  className="w-full bg-[#161C26] border border-gray-800 rounded-xl p-2.5 pl-7 text-white placeholder-gray-600 focus:outline-none focus:border-emerald-500 font-mono font-bold text-xs"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Tarjeta de Ganancia Estimada */}
-          <div className="bg-gradient-to-r from-[#141B26] via-[#18202E] to-[#141B26] border border-emerald-500/20 rounded-2xl p-3 flex items-center justify-between shadow-inner">
-            <div className="space-y-0.5">
-              <span className="text-[10px] uppercase font-mono font-extrabold text-gray-400 flex items-center gap-1">
-                <ArrowUpRight className="w-3 h-3 text-emerald-400" /> Ganancia Estimada {parsedOdds > 0 && `(@${parsedOdds.toFixed(2)})`}
-              </span>
-              <div className="text-emerald-400 font-mono font-black text-sm sm:text-base tracking-tight">
-                +${netProfit} <span className="text-[10px] text-emerald-500 font-semibold">MXN</span>
-              </div>
-            </div>
-
-            <div className="text-right border-l border-gray-800 pl-4">
-              <span className="text-[10px] text-gray-400 block font-medium">Retorno Total</span>
-              <span className="text-xs font-mono font-bold text-gray-200">
-                ${potentialReturn} MXN
-              </span>
-            </div>
-          </div>
-
-          {/* Carga Opcional de Captura / Ticket */}
-          <div className="space-y-1.5">
-            <label className="text-gray-300 font-bold flex items-center gap-1.5">
-              <Camera className="w-3.5 h-3.5 text-emerald-400" /> Adjuntar Captura del Boleto (Opcional)
-            </label>
-            <div className="border border-dashed border-gray-800 hover:border-emerald-500/50 rounded-2xl p-2.5 bg-[#161C26] text-center cursor-pointer transition relative">
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                onChange={handleFileChange}
-                className="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10"
-              />
-              {imagePreview ? (
-                <div className="relative inline-block w-full">
-                  <img src={imagePreview} alt="Preview" className="max-h-32 rounded-xl border border-gray-800 mx-auto object-contain" />
-                  <button
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); setImageFile(null); setImagePreview(null); setImageError(null); }}
-                    className="absolute top-1 right-1 bg-rose-500 text-white rounded-full p-1 hover:bg-rose-600 transition z-20 cursor-pointer"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="text-gray-300 font-bold flex items-center justify-between">
+                    <span>Momio / cuota</span>
+                    {isDreamer && (
+                      <span className="text-[9px] text-amber-300 bg-amber-500/20 px-1.5 py-0.5 rounded font-mono font-bold flex items-center gap-0.5">
+                        <Rocket className="w-2.5 h-2.5" /> SOÑADOR
+                      </span>
+                    )}
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={oddsInput}
+                    onChange={(e) => setOddsInput(e.target.value)}
+                    placeholder="+250 o 1.85"
+                    required
+                    className={`${inputBase} font-mono font-bold`}
+                  />
+                  <p className="text-[10px] text-gray-500 h-3">
+                    {parsedOdds > 1 ? `Cuota decimal @${parsedOdds.toFixed(2)}` : 'Acepta +250, -150 o 1.85'}
+                  </p>
                 </div>
-              ) : (
-                <div className="flex items-center justify-center gap-2 py-1 text-gray-400">
-                  <Upload className="w-3.5 h-3.5 text-emerald-400" />
-                  <span className="text-xs font-medium text-gray-300">Sube aquí la imagen legible de tu apuesta</span>
+
+                <div className="space-y-1.5">
+                  <label className="text-gray-300 font-bold block">Monto (MXN)</label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-emerald-400 font-mono font-black">$</span>
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      inputMode="numeric"
+                      value={stake}
+                      onChange={(e) => setStake(e.target.value)}
+                      placeholder="100"
+                      required
+                      className={`${inputBase} pl-7 font-mono font-bold`}
+                    />
+                  </div>
+                  <div className="flex gap-1">
+                    {STAKE_PRESETS.map((p) => (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => setStake(String(p))}
+                        className={`flex-1 rounded-lg border py-0.5 text-[10px] font-mono font-bold transition cursor-pointer ${
+                          parsedStake === p
+                            ? 'border-emerald-500/50 text-emerald-300 bg-emerald-500/10'
+                            : 'border-gray-800 text-gray-500 hover:text-gray-300'
+                        }`}
+                      >
+                        {p}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* 3. Prueba */}
+            <section className="space-y-3">
+              <SectionTitle n={3} title="Tu boleto" hint="Recomendado" />
+
+              <div className="border border-dashed border-gray-700 hover:border-emerald-500/60 rounded-2xl bg-[#161C26] text-center cursor-pointer transition relative overflow-hidden">
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  onChange={handleFileChange}
+                  aria-label="Adjuntar captura del boleto"
+                  className="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10"
+                />
+                {imagePreview ? (
+                  <div className="relative p-2.5">
+                    <img src={imagePreview} alt="Vista previa del boleto" className="max-h-44 rounded-xl border border-gray-800 mx-auto object-contain" />
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); setImageFile(null); setImagePreview(null); setImageError(null); }}
+                      aria-label="Quitar captura"
+                      className="absolute top-3 right-3 bg-rose-500 text-white rounded-full p-1.5 hover:bg-rose-600 transition z-20 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center gap-1.5 py-5 px-4">
+                    <span className="w-9 h-9 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center">
+                      <Camera className="w-4 h-4 text-emerald-400" />
+                    </span>
+                    <span className="text-xs font-bold text-gray-200">Sube la captura de tu boleto</span>
+                    <span className="text-[11px] text-gray-500 flex items-center gap-1">
+                      <Upload className="w-3 h-3" /> JPG, PNG, WEBP o GIF · máx. {MAX_IMAGE_SIZE_MB}MB
+                    </span>
+                  </div>
+                )}
+              </div>
+              <p className="text-[11px] text-gray-500">
+                Los picks con captura llevan la insignia «Con captura». Que se lea la cuota y la selección.
+              </p>
+              {imageError && (
+                <div className="flex items-center gap-1.5 text-[11px] text-rose-400 font-semibold">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{imageError}</span>
                 </div>
               )}
-            </div>
-            <p className="text-[10px] text-gray-500 px-1">
-              JPG, PNG, WEBP o GIF · Máximo {MAX_IMAGE_SIZE_MB}MB
-            </p>
-            {imageError && (
-              <div className="flex items-center gap-1.5 text-[11px] text-rose-400 font-semibold px-1">
-                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                <span>{imageError}</span>
+
+              <textarea
+                rows={2}
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                placeholder="¿Por qué te gusta este pick? (opcional)"
+                className={`${inputBase} resize-none font-medium`}
+              />
+            </section>
+          </div>
+
+          {/* Pie fijo: resumen + publicar */}
+          <div className="border-t border-gray-800/80 bg-[#0F141C] px-5 py-3 space-y-2.5 sm:rounded-b-3xl">
+            {formError && (
+              <div className="flex items-start gap-1.5 text-[11px] text-rose-300 bg-rose-500/10 border border-rose-500/25 rounded-lg px-2.5 py-1.5" role="alert">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-px" />
+                <span>{formError}</span>
               </div>
             )}
+            <div className="flex items-center gap-3">
+              <div className="flex-1 min-w-0">
+                <p className="text-[10px] text-gray-500">
+                  Ganancia estimada {parsedOdds > 1 && `(@${parsedOdds.toFixed(2)})`}
+                </p>
+                <p className="font-mono font-black text-emerald-400 text-base leading-tight truncate">
+                  +${netProfit} <span className="text-[10px] text-gray-500 font-semibold">retorno ${potentialReturn}</span>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleClose}
+                className="bg-[#161C26] hover:bg-gray-800 text-gray-400 border border-gray-800 font-bold px-4 py-3 rounded-xl transition text-xs cursor-pointer active:scale-95"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={loading}
+                className="bg-gradient-to-r from-emerald-500 to-emerald-400 hover:from-emerald-400 hover:to-emerald-300 text-slate-950 font-black px-5 py-3 rounded-xl transition text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 active:scale-95 cursor-pointer disabled:opacity-50"
+              >
+                {loading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <>
+                    <Sparkles className="w-4 h-4 fill-slate-950" />
+                    <span>Publicar</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
-
-          {/* Justificación */}
-          <div className="space-y-1.5">
-            <label className="text-gray-300 font-bold flex items-center gap-1.5">
-              <MessageSquare className="w-3.5 h-3.5 text-gray-400" /> Análisis / Comentario (Opcional)
-            </label>
-            <textarea
-              rows={2}
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder="¿Por qué te gusta este pronóstico?"
-              className="w-full bg-[#161C26] border border-gray-800 rounded-xl p-2.5 text-white placeholder-gray-600 focus:outline-none focus:border-emerald-500 resize-none font-medium text-xs"
-            />
-          </div>
-
-          {/* Botones de Acción */}
-          <div className="flex items-center gap-3 pt-2">
-            <button
-              type="button"
-              onClick={handleClose}
-              className="w-1/3 bg-[#161C26] hover:bg-gray-800 text-gray-400 border border-gray-800 font-bold py-3 rounded-xl transition text-xs cursor-pointer active:scale-95"
-            >
-              Cancelar
-            </button>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-2/3 bg-gradient-to-r from-emerald-500 to-emerald-400 hover:from-emerald-400 hover:to-emerald-300 text-slate-950 font-black py-3 rounded-xl transition text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 active:scale-95 cursor-pointer disabled:opacity-50"
-            >
-              {loading ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <>
-                  <Sparkles className="w-4 h-4 fill-slate-950" />
-                  <span>Publicar Pick</span>
-                </>
-              )}
-            </button>
-          </div>
-
         </form>
-
       </div>
     </div>
   );

@@ -502,8 +502,8 @@ export default function ComunidadPage() {
               }}
               className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-4 py-2 rounded-xl text-xs transition flex items-center gap-2 shrink-0 active:scale-95 cursor-pointer shadow-lg shadow-emerald-500/20"
             >
-              <Camera className="w-4 h-4 stroke-[2.5]" />
-              <span>Subir Captura</span>
+              <Sparkle className="w-4 h-4 stroke-[2.5]" />
+              <span>Publicar pick</span>
             </button>
           </div>
         </div>
@@ -634,10 +634,10 @@ export default function ComunidadPage() {
             )}
           </div>
           <div className="flex-1 text-xs text-slate-400 font-medium">
-            ¿Qué jugaste hoy? Comparte tu captura aquí...
+            ¿Qué vas a jugar? Publica tu pick antes de que empiece el partido...
           </div>
           <div className="bg-emerald-500/10 text-emerald-400 p-2 rounded-xl border border-emerald-500/20 group-hover:bg-emerald-500 group-hover:text-black transition">
-            <Camera className="w-4 h-4" />
+            <Sparkle className="w-4 h-4" />
           </div>
         </div>
 
@@ -721,10 +721,29 @@ export default function ComunidadPage() {
             ))}
           </div>
         ) : filteredTickets.length === 0 ? (
-          <div className="bg-[#0c0f17] border border-slate-800/80 rounded-2xl p-8 text-center space-y-2">
-            <Search className="w-6 h-6 text-slate-500 mx-auto" />
-            <p className="text-xs text-slate-400">No hay publicaciones en esta categoría.</p>
-          </div>
+          activeTab === 'all' && searchQuery.trim().length === 0 ? (
+            <div className="bg-[#0c0f17] border border-slate-800/80 rounded-2xl p-8 text-center space-y-3">
+              <Sparkle className="w-6 h-6 text-emerald-400 mx-auto" />
+              <p className="text-sm font-bold text-white">Aún no hay picks publicados</p>
+              <p className="text-xs text-slate-400 max-w-xs mx-auto">
+                Elige un partido de la cartelera y publica el primero. Quedará sellado antes del partido y no se podrá editar ni borrar.
+              </p>
+              <button
+                onClick={() => {
+                  if (!currentUser) setIsAuthModalOpen(true);
+                  else setIsCreateModalOpen(true);
+                }}
+                className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-4 py-2 rounded-xl text-xs transition cursor-pointer active:scale-95"
+              >
+                Publicar el primer pick
+              </button>
+            </div>
+          ) : (
+            <div className="bg-[#0c0f17] border border-slate-800/80 rounded-2xl p-8 text-center space-y-2">
+              <Search className="w-6 h-6 text-slate-500 mx-auto" />
+              <p className="text-xs text-slate-400">No hay publicaciones en esta categoría.</p>
+            </div>
+          )
         ) : (
           filteredTickets.map(ticket => {
             const statusUpper = ticket.status?.toUpperCase();
@@ -771,6 +790,11 @@ export default function ComunidadPage() {
                       </span>
                     )}
 
+                    {ticket.image_url && (
+                      <span className="bg-sky-500/10 text-sky-300 border border-sky-500/20 text-[10px] font-mono font-bold px-2 py-0.5 rounded-md flex items-center gap-1">
+                        <Camera className="w-3 h-3" /> CON CAPTURA
+                      </span>
+                    )}
                     {statusUpper === 'PENDING' && (
                       <span className="bg-amber-500/10 text-amber-300 border border-amber-500/20 text-[10px] font-mono font-bold px-2 py-0.5 rounded-md flex items-center gap-1">
                         <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" /> PENDIENTE
@@ -827,11 +851,13 @@ export default function ComunidadPage() {
                         <Maximize2 className="w-4 h-4 text-emerald-400" />
                         <span>Ver captura completa</span>
                       </div>
+                      <p className="absolute bottom-0 inset-x-0 bg-black/70 text-[10px] text-slate-300 px-3 py-1">
+                        Boleto adjunto por el tipster.
+                      </p>
                     </div>
                   ) : (
-                    <div className="p-6 text-center space-y-2 bg-gradient-to-b from-[#090d16] to-[#06080e]">
-                      <ImageIcon className="w-8 h-8 text-slate-600 mx-auto" />
-                      <p className="text-xs text-slate-400 font-mono">Sin captura adjunta</p>
+                    <div className="px-4 py-2.5 text-center bg-[#090d16]">
+                      <p className="text-[11px] text-slate-500">Pick sellado antes del partido · sin captura adjunta</p>
                     </div>
                   )}
                 </div>
