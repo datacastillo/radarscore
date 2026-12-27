@@ -8,7 +8,7 @@ import AuthModal from '@/components/AuthModal';
 import CreatePickModal from '@/components/CreatePickModal';
 import InfoTooltip from '@/components/InfoTooltip';
 import MatchModal from '@/components/MatchModal';
-import { fetchRealMatches } from '@/services/footballApi';
+import { fetchRealMatches, isBookable } from '@/services/footballApi';
 import { Match } from '@/data/mockMatches';
 import { 
   Flame, 
@@ -90,6 +90,7 @@ export default function ComunidadPage() {
 
   // Estado para Partidos Reales
   const [realMatches, setRealMatches] = useState<Match[]>([]);
+  const [matchTick, setMatchTick] = useState(0);
   const [loadingMatches, setLoadingMatches] = useState(true);
   const [selectedLeague, setSelectedLeague] = useState<string>('TODAS');
 
@@ -163,8 +164,19 @@ export default function ComunidadPage() {
     fetchTickets();
   };
 
-  const loadMatches = async () => {
-    setLoadingMatches(true);
+  // Actualiza la cartelera cada 5 minutos y retira partidos ya iniciados cada minuto.
+  useEffect(() => {
+    const refresh = setInterval(() => loadMatches(true), 5 * 60 * 1000);
+    const clock = setInterval(() => setMatchTick(t => t + 1), 60 * 1000);
+    return () => {
+      clearInterval(refresh);
+      clearInterval(clock);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const loadMatches = async (silent = false) => {
+    if (!silent) setLoadingMatches(true);
     try {
       const data = await fetchRealMatches();
       if (data && data.length > 0) {
@@ -404,16 +416,18 @@ export default function ComunidadPage() {
   };
 
   const { displayedMatches, isFallback } = useMemo(() => {
-    if (!realMatches || realMatches.length === 0) {
+    // Solo partidos que aún no empiezan: no se pueden publicar picks de uno ya iniciado.
+    const base = (realMatches || []).filter(isBookable);
+    if (base.length === 0) {
       return { displayedMatches: [], isFallback: false };
     }
 
     if (selectedLeague === 'TODAS') {
-      return { displayedMatches: realMatches, isFallback: false };
+      return { displayedMatches: base, isFallback: false };
     }
 
     const key = selectedLeague.toUpperCase();
-    const specificMatches = realMatches.filter(m => {
+    const specificMatches = base.filter(m => {
       const lName = (m.league || '').toUpperCase();
       if (key === 'PREMIER') return lName.includes('PREMIER') || m.flag === '🏴󠁧󠁢󠁥󠁮󠁧󠁿';
       if (key === 'LALIGA') return lName.includes('LALIGA') || lName.includes('PRIMERA') || m.flag === '🇪🇸';
@@ -425,8 +439,8 @@ export default function ComunidadPage() {
       return { displayedMatches: specificMatches, isFallback: false };
     }
 
-    return { displayedMatches: realMatches, isFallback: true };
-  }, [realMatches, selectedLeague]);
+    return { displayedMatches: base, isFallback: true };
+  }, [realMatches, selectedLeague, matchTick]);
 
   const filteredTickets = useMemo(() => {
     const cleanQuery = searchQuery.trim().toLowerCase();

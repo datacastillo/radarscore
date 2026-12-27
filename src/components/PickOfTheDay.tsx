@@ -3,6 +3,7 @@
 import React from 'react';
 import { Match } from '@/data/mockMatches';
 import InfoTooltip from '@/components/InfoTooltip';
+import { isBookable } from '@/services/footballApi';
 
 interface PickOfTheDayProps {
   matches: Match[];
@@ -35,27 +36,26 @@ function getLeaguePriority(leagueName?: string): number {
 export default function PickOfTheDay({ matches, onSelectMatch }: PickOfTheDayProps) {
   if (!matches || matches.length === 0) return null;
 
-  // 1. Filtrar partidos no finalizados (casting seguro a string para TypeScript)
-  const pendingMatches = matches.filter((m) => {
-    const status = (m.status as string) || '';
-    return status !== 'FT' && status !== 'FINISHED' && status !== 'POSTPONED' && status !== 'CANCELLED';
-  });
-
-  const pool = pendingMatches.length > 0 ? pendingMatches : matches;
-
-  // Si hay partidos con estadísticas reales de equipo disponibles, se
-  // prioriza ese grupo — evita destacar como "Pick del Día" un partido
-  // cuya predicción salió de los valores neutros por defecto (que se ven
-  // genéricos/repetidos entre distintos partidos sin datos).
-  // Solo partidos con datos de ambos equipos Y con una selección real del
-  // modelo (no "Sin selección con ventaja clara"). Si no hay ninguno, el
-  // componente no se muestra: es mejor no destacar nada que inventar un pick.
-  const finalPool = pool.filter(
+  // 1. Solo partidos que aún no empiezan, con datos de ambos equipos y una
+  //    selección real del modelo (no "Sin selección con ventaja clara").
+  //    Si no hay ninguno, el componente no se muestra: es mejor no destacar
+  //    nada que inventar un pick.
+  const candidates = matches.filter(
     (m: any) =>
+      isBookable(m) &&
       m.hasRealStats &&
       m.aiPrediction?.recommendation &&
       !String(m.aiPrediction.recommendation).startsWith('Sin selección')
   );
+
+  // "Del día" = un partido que se juega hoy. Si hoy no queda ninguno, se
+  // destaca el más cercano dentro de las próximas 48 horas y se rotula así.
+  const todayStr = new Date().toDateString();
+  const todayPool = candidates.filter(m => m.kickoff && new Date(m.kickoff).toDateString() === todayStr);
+  const isToday = todayPool.length > 0;
+  const finalPool = isToday
+    ? todayPool
+    : candidates.filter(m => m.kickoff && new Date(m.kickoff).getTime() - Date.now() <= 48 * 60 * 60 * 1000);
 
   // 2. Selección algorítmica del mejor partido
   const bestMatch = [...finalPool].sort((a, b) => {
@@ -105,7 +105,7 @@ export default function PickOfTheDay({ matches, onSelectMatch }: PickOfTheDayPro
             <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500"></span>
           </span>
           <span className="text-xs font-black tracking-widest text-amber-400 uppercase flex items-center gap-1.5">
-            👑 PICK DEL DÍA - SELECCIÓN DEL MODELO
+            👑 {isToday ? 'PICK DEL DÍA' : 'PRÓXIMO PICK'} - SELECCIÓN DEL MODELO
           </span>
         </div>
 

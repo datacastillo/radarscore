@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import AuthModal from '@/components/AuthModal';
 import InfoTooltip from '@/components/InfoTooltip';
 import { supabase } from '@/lib/supabase';
-import { fetchRealMatches } from '@/services/footballApi';
+import { fetchRealMatches, isBookable } from '@/services/footballApi';
 import { Match } from '@/data/mockMatches';
 import { 
   ShieldCheck, 
@@ -123,11 +123,8 @@ export default function DefinitiveHomePage() {
         ]);
 
         if (matchesResult && matchesResult.length > 0) {
-          const pending = matchesResult.filter(m => {
-            const status = (m.status as string) || '';
-            return status !== 'FT' && status !== 'FINISHED';
-          });
-          const pool = pending.length > 0 ? pending : matchesResult;
+          // Solo partidos que aún no empiezan; si no hay, no se destaca ninguno.
+          const pool = matchesResult.filter(isBookable);
           const best = [...pool].sort(
             (a, b) => (b.aiPrediction?.confidence ?? 0) - (a.aiPrediction?.confidence ?? 0)
           )[0];

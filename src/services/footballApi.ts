@@ -42,6 +42,21 @@ function formatMatchDateTime(utcDateStr?: string): { timeBadge: string; isToday:
   }
 }
 
+// ¿El partido ya empezó (o terminó)? Se calcula con la hora real, no con el
+// estado de la caché, para que un partido en juego deje de ofrecerse como
+// pick aunque los datos tengan unos minutos.
+export function hasStarted(m: { kickoff?: string; status?: string }): boolean {
+  if (m.kickoff) return new Date(m.kickoff).getTime() <= Date.now();
+  return ['IN_PLAY', 'PAUSED', 'LIVE', 'FINISHED', 'FT', 'SUSPENDED'].includes(String(m.status || ''));
+}
+
+// Solo se pueden publicar picks de partidos que aún no empiezan.
+export function isBookable(m: { kickoff?: string; status?: string }): boolean {
+  const status = String(m.status || '');
+  if (['POSTPONED', 'CANCELLED', 'SUSPENDED'].includes(status)) return false;
+  return !hasStarted(m);
+}
+
 export async function fetchRealMatches(): Promise<Match[] | null> {
   try {
     const response = await fetch('/api/matches');
@@ -97,6 +112,7 @@ export async function fetchRealMatches(): Promise<Match[] | null> {
         // Sin 'stats': posesión, tiros y córners no tienen fuente real de datos.
         status: m.status || 'SCHEDULED',
         time: timeBadge,
+        kickoff: m.utcDate,
         dateCategory: isToday ? 'HOY' : ('PROXIMOS' as any),
         hasRealStats: Boolean(m.hasRealStats),
         aiPrediction: {

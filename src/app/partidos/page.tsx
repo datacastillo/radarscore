@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { fetchRealMatches } from '@/services/footballApi';
+import { fetchRealMatches, isBookable } from '@/services/footballApi';
 import { Match } from '@/data/mockMatches';
 import MatchCard from '@/components/MatchCard';
 import MatchModal from '@/components/MatchModal';
@@ -55,8 +55,24 @@ export default function PartidosPage() {
 
   const [selectedMatchForAI, setSelectedMatchForAI] = useState<Match | null>(null);
 
+  // Reloj de 1 minuto: re-evalúa qué partidos ya empezaron sin recargar.
+  const [tick, setTick] = useState(0);
+
   useEffect(() => {
     loadMatches();
+    // Actualiza datos cada 5 minutos (igual que la caché del servidor) y al
+    // volver a la pestaña; el reloj de 1 minuto retira partidos ya iniciados.
+    const refresh = setInterval(() => loadMatches(true), 5 * 60 * 1000);
+    const clock = setInterval(() => setTick(t => t + 1), 60 * 1000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') loadMatches(true);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(refresh);
+      clearInterval(clock);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, []);
 
   useEffect(() => {
@@ -65,8 +81,8 @@ export default function PartidosPage() {
     }
   }, [activeTab, selectedLeague]);
 
-  const loadMatches = async () => {
-    setLoadingMatches(true);
+  const loadMatches = async (silent = false) => {
+    if (!silent) setLoadingMatches(true);
     try {
       const data = await fetchRealMatches();
       if (data) setMatches(data);
@@ -106,7 +122,7 @@ export default function PartidosPage() {
   };
 
   const filteredMatches = useMemo(() => {
-    return matches.filter(m => {
+    return matches.filter(isBookable).filter(m => {
       if (selectedLeague === 'PL') return m.league?.includes('PREMIER') || m.flag === '🏴󠁧󠁢󠁥󠁮󠁧󠁿';
       // Football-data.org llama a La Liga "Primera Division", no "LaLiga".
       if (selectedLeague === 'PD') return m.league?.includes('LALIGA') || m.league?.includes('PRIMERA') || m.flag === '🇪🇸';
@@ -118,7 +134,7 @@ export default function PartidosPage() {
       if (selectedLeague === 'BL1') return m.league?.includes('BUNDESLIGA') || m.flag === '🇩🇪';
       return true;
     });
-  }, [matches, selectedLeague]);
+  }, [matches, selectedLeague, tick]);
 
   const currentLeagueObj = LEAGUES.find(l => l.id === selectedLeague) || LEAGUES[0];
 

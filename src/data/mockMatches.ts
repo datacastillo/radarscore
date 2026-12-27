@@ -67,6 +67,7 @@ export interface Match {
   // cada vez que se compara en otros archivos.
   status: 'LIVE' | 'FT' | 'SCHEDULED' | string;
   time: string;
+  kickoff?: string; // fecha/hora ISO real del inicio
   dateCategory: 'EN VIVO' | 'AYER' | 'HOY' | 'MAÑANA' | 'PROXIMOS' | 'LIVE';
   // true si la predicción se calculó con estadísticas reales de temporada
   // de AMBOS equipos (goles a favor/en contra de la tabla de posiciones);
