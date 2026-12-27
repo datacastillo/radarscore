@@ -131,7 +131,7 @@ export default function PickOfTheDay({ matches, onSelectMatch }: PickOfTheDayPro
                 <span className="text-xs font-bold">L</span>
               )}
             </div>
-            <span className="font-extrabold text-xs sm:text-sm text-zinc-100 max-w-[100px] truncate">
+            <span className="font-extrabold text-xs sm:text-sm text-zinc-100 max-w-[100px] sm:max-w-[170px] truncate">
               {bestMatch.homeTeam?.name}
             </span>
           </div>
@@ -146,7 +146,7 @@ export default function PickOfTheDay({ matches, onSelectMatch }: PickOfTheDayPro
 
           {/* Visitante */}
           <div className="flex items-center gap-2.5">
-            <span className="font-extrabold text-xs sm:text-sm text-zinc-100 max-w-[100px] truncate text-right">
+            <span className="font-extrabold text-xs sm:text-sm text-zinc-100 max-w-[100px] sm:max-w-[170px] truncate text-right">
               {bestMatch.awayTeam?.name}
             </span>
             <div className="w-10 h-10 rounded-full bg-zinc-900 border border-zinc-700/60 flex items-center justify-center p-1.5 shadow-sm">

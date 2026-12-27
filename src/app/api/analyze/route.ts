@@ -144,7 +144,7 @@ export async function POST(req: Request) {
     if (!accessKeyId || !secretAccessKey) {
       console.warn('[BEDROCK] Faltan credenciales — usando texto de respaldo.');
       return NextResponse.json({
-        analysis: `El modelo proyecta ${xGHome} - ${xGAway} goles esperados. Selección del modelo: "${recommendedPick}".`,
+        analysis: `El modelo proyecta ${xGHome.toFixed(2)} - ${xGAway.toFixed(2)} goles esperados. Selección del modelo: "${recommendedPick}".`,
       });
     }
 
@@ -169,7 +169,7 @@ export async function POST(req: Request) {
     const userPrompt = `Liga: ${league}
 Partido: ${homeTeam} vs ${awayTeam}
 Probabilidades Poisson: ${homeTeam} ${homeWinProb}%, Empate ${drawProb}%, ${awayTeam} ${awayWinProb}%
-Goles esperados (xG): ${homeTeam} ${xGHome} - ${awayTeam} ${xGAway}
+Goles esperados (xG): ${homeTeam} ${xGHome.toFixed(2)} - ${awayTeam} ${xGAway.toFixed(2)}
 Lectura del xG: ${xgLeader}
 Resultado más probable según Poisson: ${probLeader}
 Recomendación algorítmica: "${recommendedPick}"`;
@@ -219,7 +219,7 @@ Recomendación algorítmica: "${recommendedPick}"`;
 
     // 5. Si la cuota está en 0 o falla la API, responde con el formato algorítmico de respaldo
     if (!textAnalysis) {
-      const fallbackAnalysis = `El modelo proyecta ${xGHome} - ${xGAway} goles esperados. Selección del modelo: "${recommendedPick}".`;
+      const fallbackAnalysis = `El modelo proyecta ${xGHome.toFixed(2)} - ${xGAway.toFixed(2)} goles esperados. Selección del modelo: "${recommendedPick}".`;
       return NextResponse.json({ analysis: fallbackAnalysis });
     }
 

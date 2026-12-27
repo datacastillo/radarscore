@@ -137,7 +137,7 @@ export default function PartidosPage() {
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-0.5">
-                Análisis cuantitativo de probabilidad, marcadores y tablas en vivo.
+                Probabilidades del modelo, marcadores probables y tablas de posiciones.
               </p>
             </div>
 

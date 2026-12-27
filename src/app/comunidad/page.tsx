@@ -475,10 +475,10 @@ export default function ComunidadPage() {
               <div className="flex items-center gap-2">
                 <h1 className="text-base sm:text-lg font-black text-white tracking-tight">Comunidad & Radar IA</h1>
                 <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[9px] font-mono font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
-                  <Bot className="w-3 h-3" /> LIVE AI
+                  <Bot className="w-3 h-3" /> IA
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400 mt-0.5">Partidos en vivo, cartelera oficial y Picks de la IA.</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Cartelera de partidos y picks de la comunidad.</p>
             </div>
 
             <button
@@ -694,7 +694,7 @@ export default function ComunidadPage() {
                   : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
               }`}
             >
-              Verificados
+              Tipsters verificados
             </button>
           </div>
         </div>

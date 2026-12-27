@@ -41,7 +41,8 @@ export default function RankingPage() {
   const [profiles, setProfiles] = useState<TipsterProfile[]>([]);
   const [sortBy, setSortBy] = useState<SortOption>('yield_rate');
   const [searchQuery, setSearchQuery] = useState('');
-  const [minPicksOnly, setMinPicksOnly] = useState(true); // Filtro para requerir mínimo 3 picks para el ranking oficial
+  const [minPicksOnly, setMinPicksOnly] = useState(true); // Con pocos picks el yield es ruido: se exige un mínimo para el ranking
+  const MIN_PICKS = 5;
 
   useEffect(() => {
     fetchLeaderboard();
@@ -73,7 +74,7 @@ export default function RankingPage() {
       p.full_name?.toLowerCase().includes(searchQuery.toLowerCase());
     
     if (minPicksOnly) {
-      return matchesSearch && (p.total_picks || 0) >= 3;
+      return matchesSearch && (p.total_picks || 0) >= MIN_PICKS;
     }
     return matchesSearch;
   });
@@ -106,13 +107,13 @@ export default function RankingPage() {
             <div className="space-y-2">
               <div className="inline-flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-full text-emerald-400 text-xs font-bold font-mono">
                 <Trophy className="w-3.5 h-3.5" />
-                <span>LEADERBOARD OFICIAL DE RADAR SCORE</span>
+                <span>LEADERBOARD DE RADAR SCORE</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
                 Ranking de Tipsters
               </h1>
               <p className="text-xs sm:text-sm text-slate-400 max-w-xl leading-relaxed">
-                Compite con los mejores analistas de la comunidad. Las métricas de <strong className="text-emerald-400">Yield %</strong> y <strong className="text-emerald-400">Win Rate %</strong> se recalculan automáticamente con cada ticket verificado.
+                Compite con los mejores analistas de la comunidad. Las métricas de <strong className="text-emerald-400">Yield %</strong> y <strong className="text-emerald-400">Win Rate %</strong> se calculan con los picks resueltos de cada tipster. Cada pick se sella antes del partido y no se puede editar ni borrar.
               </p>
             </div>
 
@@ -189,7 +190,7 @@ export default function RankingPage() {
               onChange={(e) => setMinPicksOnly(e.target.checked)}
               className="rounded bg-[#06080e] border-slate-800 text-emerald-500 focus:ring-0 cursor-pointer w-4 h-4"
             />
-            <span>Mostrar solo tipsters con <strong className="text-slate-200">3+ picks</strong> resueltos</span>
+            <span>Mostrar solo tipsters con <strong className="text-slate-200">{MIN_PICKS}+ picks</strong> resueltos</span>
           </label>
         </div>
 

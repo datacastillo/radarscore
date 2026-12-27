@@ -46,6 +46,9 @@ export default function RootLayout({
           <p className="text-[10px] text-gray-600">
             Juega con responsabilidad (+18). Las decisiones finales son responsabilidad del usuario.
           </p>
+          <p className="text-[10px] text-gray-600 mt-1">
+            Football data provided by the Football-Data.org API
+          </p>
         </footer>
 
       </body>

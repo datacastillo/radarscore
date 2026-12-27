@@ -127,7 +127,7 @@ export default function MatchModal({ match, onClose }: MatchModalProps) {
                 {match.time}
               </span>
               <div className="text-xs text-zinc-500 mt-2 font-mono flex items-center justify-center gap-1">
-                <span>Goles esp.: {match.aiPrediction?.xGHome ?? '—'} - {match.aiPrediction?.xGAway ?? '—'}</span>
+                <span>Goles esp.: {match.aiPrediction?.xGHome?.toFixed(2) ?? '—'} - {match.aiPrediction?.xGAway?.toFixed(2) ?? '—'}</span>
                 <InfoTooltip text="Goles esperados (modelo): estimación de cuántos goles anotaría cada equipo a partir de sus goles a favor y en contra en la temporada y su racha reciente. No es el xG de tiros que publican los proveedores de datos." />
               </div>
             </div>
