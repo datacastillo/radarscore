@@ -848,11 +848,13 @@ export default function ComunidadPage() {
                       <img
                         src={ticket.image_url}
                         alt="Captura de Apuesta"
-                        className="w-full h-auto max-h-[450px] object-cover sm:object-contain bg-black/40 group-hover:scale-[1.01] transition duration-300"
+                        className="w-full h-auto max-h-[450px] object-contain bg-black/40"
                       />
-                      <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-2 text-white font-bold text-xs backdrop-blur-[2px]">
-                        <Maximize2 className="w-4 h-4 text-emerald-400" />
-                        <span>Ver captura completa</span>
+                      <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+                        <span className="flex items-center gap-1.5 rounded-full bg-black/75 px-3 py-1.5 text-white font-bold text-xs">
+                          <Maximize2 className="w-4 h-4 text-emerald-400" />
+                          Ver captura completa
+                        </span>
                       </div>
                       <p className="absolute bottom-0 inset-x-0 bg-black/70 text-[10px] text-slate-300 px-3 py-1">
                         Boleto adjunto por el tipster.
