@@ -7,6 +7,7 @@ import InfoTooltip from '@/components/InfoTooltip';
 import { supabase } from '@/lib/supabase';
 import { fetchRealMatches, isBookable } from '@/services/footballApi';
 import { Match } from '@/data/mockMatches';
+import StadiumBoard, { FieldLines } from '@/components/StadiumBoard';
 import { 
   ShieldCheck, 
   Bot, 
@@ -42,14 +43,6 @@ export default function DefinitiveHomePage() {
   const [booting, setBooting] = useState(true);
   const [bootProgress, setBootProgress] = useState(0);
   const [bootFade, setBootFade] = useState(false);
-
-  const phrases = [
-    "Inteligencia Artificial",
-    "Historial Verificable",
-    "Nuestra Comunidad de Tipsters",
-    "Gente Real, Picks Reales"
-  ];
-  const [currentPhraseIndex, setCurrentPhraseIndex] = useState(0);
 
   const [activeTab, setActiveTab] = useState<'ai' | 'stats' | 'ranking'>('ai');
   const [copied, setCopied] = useState(false);
@@ -93,15 +86,10 @@ export default function DefinitiveHomePage() {
       });
     }, 60);
 
-    const phraseInterval = setInterval(() => {
-      setCurrentPhraseIndex((prev) => (prev + 1) % phrases.length);
-    }, 2800);
-
     return () => {
       clearInterval(progressInterval);
-      clearInterval(phraseInterval);
     };
-  }, [phrases.length]);
+  }, []);
 
   // Carga los datos REALES que alimentan la consola y la cinta de señales.
   // Mismo partido "destacado" que usaría PickOfTheDay, mismos tipsters que
@@ -247,109 +235,56 @@ export default function DefinitiveHomePage() {
       <div className="fixed top-[-120px] left-1/2 -translate-x-1/2 w-[1000px] h-[550px] bg-emerald-500/15 blur-[160px] rounded-full pointer-events-none -z-10" />
       <div className="fixed top-1/3 -right-40 w-[500px] h-[500px] bg-cyan-500/10 blur-[160px] rounded-full pointer-events-none -z-10" />
 
-      <section className="relative pt-12 pb-10 sm:pt-20 sm:pb-14 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto text-center space-y-8">
-        
-        <div className="inline-flex items-center gap-2.5 bg-[#121721] border border-emerald-500/40 px-4 py-2 rounded-full shadow-2xl shadow-emerald-500/10 backdrop-blur-xl">
-          <span className="relative flex h-2.5 w-2.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-          </span>
-          <span className="text-xs font-extrabold text-gray-200 tracking-wide">
-            Motor de Inteligencia Deportiva Activo
-          </span>
-          <span className="bg-emerald-500/20 text-emerald-400 text-[10px] font-black px-2 py-0.5 rounded-full uppercase border border-emerald-500/30">
-            PRO 2026
-          </span>
-        </div>
+      <section className="relative px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto pt-10 pb-12 sm:pt-16 sm:pb-16">
+        <FieldLines />
 
-        <div className="space-y-4 max-w-4xl mx-auto">
-          <h1 className="text-4xl sm:text-6xl md:text-7xl font-black tracking-tight leading-[1.08]">
-            El Futbol Analizado por <br />
-            <span className="gradient-text transition-all duration-500 block mt-1">
-              {phrases[currentPhraseIndex]}
-            </span>
-          </h1>
+        <div className="relative grid lg:grid-cols-[1fr_1.05fr] gap-10 lg:gap-14 items-center">
+          <div className="space-y-6 text-left">
+            <h1 className="text-[2.6rem] sm:text-6xl lg:text-[4.25rem] font-black tracking-tight leading-[1.02] text-white">
+              Publica tu pick antes del partido.
+              <span className="block text-slate-500 mt-1">Nadie lo puede editar ni borrar.</span>
+            </h1>
 
-          <p className="text-base sm:text-lg text-gray-400 max-w-2xl mx-auto font-medium leading-relaxed">
-            Predicciones basadas en estadísticas reales de cada liga, análisis redactado con IA y un historial de picks que nadie puede editar ni borrar.
-          </p>
-        </div>
+            <p className="text-base sm:text-lg text-slate-400 max-w-xl leading-relaxed">
+              La comunidad de tipsters con historial verificable: cada pick se sella con su hora, su cuota y, si quieres, la captura del boleto. Además, probabilidades del modelo para cada partido.
+            </p>
 
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
-          <button
-            onClick={() => user ? router.push('/comunidad') : setIsAuthOpen(true)}
-            className="w-full sm:w-auto bg-emerald-500 hover:bg-emerald-400 text-black font-black px-8 py-4 rounded-2xl transition-all duration-300 transform hover:-translate-y-1 hover:shadow-2xl hover:shadow-emerald-500/30 flex items-center justify-center gap-3 text-sm shadow-xl shadow-emerald-500/20 group relative overflow-hidden active:scale-95 cursor-pointer"
-          >
-            <Zap className="w-5 h-5 fill-black" />
-            <span>{user ? 'Ir a la Comunidad' : 'Explorar RadarApp'}</span>
-            <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-          </button>
+            <div className="flex flex-col sm:flex-row gap-3 pt-1">
+              <button
+                onClick={() => (user ? router.push('/comunidad') : setIsAuthOpen(true))}
+                className="w-full sm:w-auto bg-emerald-500 hover:bg-emerald-400 text-black font-black px-7 py-4 rounded-2xl transition flex items-center justify-center gap-2.5 text-sm shadow-xl shadow-emerald-500/20 active:scale-95 cursor-pointer"
+              >
+                <Zap className="w-5 h-5 fill-black" />
+                <span>{user ? 'Publicar un pick' : 'Publicar mi primer pick'}</span>
+              </button>
+              <button
+                onClick={() => router.push('/partidos')}
+                className="w-full sm:w-auto bg-white/[0.04] hover:bg-white/[0.08] text-slate-100 border border-white/10 px-7 py-4 rounded-2xl transition font-bold flex items-center justify-center gap-2.5 text-sm active:scale-95 cursor-pointer"
+              >
+                <Activity className="w-5 h-5 text-emerald-400" />
+                <span>Ver partidos y probabilidades</span>
+              </button>
+            </div>
 
-          <button
-            onClick={() => user ? router.push('/perfil') : setIsAuthOpen(true)}
-            className="w-full sm:w-auto bg-[#121721] hover:bg-gray-800 text-gray-200 border border-gray-800 hover:border-emerald-500/30 px-8 py-4 rounded-2xl transition-all duration-300 font-bold flex items-center justify-center gap-3 text-sm backdrop-blur-md active:scale-95 cursor-pointer"
-          >
-            <ShieldCheck className="w-5 h-5 text-emerald-400" />
-            <span>{user ? 'Ver Mi Perfil' : 'Mi Perfil de Tipster'}</span>
-          </button>
-        </div>
-
-        {/* CINTA DE SEÑALES — datos reales */}
-        {!loadingConsole && (featuredMatch || topTipsters.length > 0) && (
-          <div className="pt-4 overflow-hidden max-w-5xl mx-auto relative">
-            <div className="absolute left-0 top-0 bottom-0 w-20 bg-gradient-to-r from-[#07090E] to-transparent z-10 pointer-events-none" />
-            <div className="absolute right-0 top-0 bottom-0 w-20 bg-gradient-to-l from-[#07090E] to-transparent z-10 pointer-events-none" />
-
-            <div className="animate-marquee gap-4">
-              {[1, 2].map((loop) => (
-                <div key={loop} className="flex gap-4 items-center">
-
-                  {featuredMatch && (
-                    <div className="bg-[#121721] border border-emerald-500/30 px-4 py-2 rounded-2xl flex items-center gap-2.5 whitespace-nowrap text-xs shadow-lg">
-                      <Bot className="w-4 h-4 text-emerald-400 animate-pulse" />
-                      <span className="text-gray-400 font-bold">AI SIGNAL:</span>
-                      <span className="font-extrabold text-white">
-                        {featuredMatch.homeTeam.name} vs {featuredMatch.awayTeam.name}
-                      </span>
-                      <span className="text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-                        Favorito {featuredMatch.aiPrediction?.confidence ?? '—'}% • Goles esp. {featuredMatch.aiPrediction?.xGHome?.toFixed(2) ?? '—'}
-                      </span>
-                    </div>
-                  )}
-
-                  {topTipsters[0] && (
-                    <div className="bg-[#121721] border border-amber-500/30 px-4 py-2 rounded-2xl flex items-center gap-2.5 whitespace-nowrap text-xs shadow-lg">
-                      <Award className="w-4 h-4 text-amber-400" />
-                      <span className="text-gray-400 font-bold">TOP TIPSTER:</span>
-                      <span className="font-extrabold text-white">@{topTipsters[0].username}</span>
-                      <span className="text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-                        {topTipsters[0].yield_rate > 0 ? `+${topTipsters[0].yield_rate}` : topTipsters[0].yield_rate}% Yield
-                      </span>
-                    </div>
-                  )}
-
-                  <div className="bg-[#121721] border border-cyan-500/30 px-4 py-2 rounded-2xl flex items-center gap-2.5 whitespace-nowrap text-xs shadow-lg">
-                    <Lock className="w-4 h-4 text-cyan-400" />
-                    <span className="text-gray-400 font-bold">REGLA:</span>
-                    <span className="font-extrabold text-white">Picks sellados antes del partido</span>
-                    <span className="text-cyan-400 font-bold bg-cyan-500/10 px-2 py-0.5 rounded border border-cyan-500/20">
-                      No se editan ni se borran
-                    </span>
-                  </div>
-
-                  {totalPicks !== null && totalPicks > 0 && (
-                    <div className="bg-[#121721] border border-emerald-500/30 px-4 py-2 rounded-2xl flex items-center gap-2.5 whitespace-nowrap text-xs shadow-lg">
-                      <Activity className="w-4 h-4 text-emerald-400" />
-                      <span className="text-gray-400 font-bold">COMUNIDAD:</span>
-                      <span className="font-extrabold text-white">{totalPicks} picks publicados</span>
-                    </div>
-                  )}
-
-                </div>
-              ))}
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-400 pt-1">
+              <span className="inline-flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 text-cyan-400" /> Sellado antes del partido
+              </span>
+              {totalPicks !== null && totalPicks > 0 && (
+                <span>
+                  <b className="text-slate-200">{totalPicks}</b> picks publicados
+                </span>
+              )}
+              {totalTipsters !== null && totalTipsters > 0 && (
+                <span>
+                  <b className="text-slate-200">{totalTipsters}</b> tipsters
+                </span>
+              )}
             </div>
           </div>
-        )}
+
+          <StadiumBoard onPublish={() => (user ? router.push('/comunidad') : setIsAuthOpen(true))} />
+        </div>
       </section>
 
       {/* CONSOLA TÁCTICA INTERACTIVA */}

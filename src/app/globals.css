@@ -56,3 +56,17 @@
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: #334155;
 }
+
+/* Letras del marcador de la portada: giro corto al cambiar de carácter. */
+@keyframes flapIn {
+  from { transform: rotateX(-80deg); opacity: 0.35; }
+  to { transform: rotateX(0deg); opacity: 1; }
+}
+.flap-face {
+  display: inline-block;
+  transform-origin: 50% 0%;
+  animation: flapIn 0.1s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flap-face { animation: none; }
+}
