@@ -8,6 +8,8 @@ import { supabase } from '@/lib/supabase';
 import { fetchRealMatches, isBookable } from '@/services/footballApi';
 import { Match } from '@/data/mockMatches';
 import StadiumHero from '@/components/StadiumBoard';
+import UpcomingMatchesStrip from '@/components/UpcomingMatchesStrip';
+import MatchModal from '@/components/MatchModal';
 import { 
   ShieldCheck, 
   Bot, 
@@ -50,6 +52,8 @@ export default function DefinitiveHomePage() {
   const [loadingConsole, setLoadingConsole] = useState(true);
   const [featuredMatch, setFeaturedMatch] = useState<Match | null>(null);
   const [liveMatch, setLiveMatch] = useState<Match | null>(null);
+  const [upcoming, setUpcoming] = useState<Match[]>([]);
+  const [selectedMatch, setSelectedMatch] = useState<Match | null>(null);
   const [topTipsters, setTopTipsters] = useState<TopTipster[]>([]);
   const [totalTipsters, setTotalTipsters] = useState<number | null>(null);
   const [totalPicks, setTotalPicks] = useState<number | null>(null);
@@ -117,6 +121,14 @@ export default function DefinitiveHomePage() {
             (a, b) => (b.aiPrediction?.confidence ?? 0) - (a.aiPrediction?.confidence ?? 0)
           )[0];
           setFeaturedMatch(best || null);
+
+          // Próximos partidos reales (aún no empiezan, con datos del modelo).
+          setUpcoming(
+            [...pool]
+              .filter((m) => m.hasRealStats)
+              .sort((x, y) => String(x.kickoff || '').localeCompare(String(y.kickoff || '')))
+              .slice(0, 8)
+          );
 
 
           const live = matchesResult.find(m => {
@@ -241,6 +253,8 @@ export default function DefinitiveHomePage() {
         onPublish={() => (user ? router.push('/comunidad') : setIsAuthOpen(true))}
         onMatches={() => router.push('/partidos')}
       />
+
+      <UpcomingMatchesStrip matches={upcoming} onSelect={setSelectedMatch} />
 
       {/* CONSOLA TÁCTICA INTERACTIVA */}
       <section className="px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto pb-20">
@@ -621,6 +635,8 @@ export default function DefinitiveHomePage() {
         <p>© 2026 RadarScore Inc. Inteligencia Artificial & Estadísticas Deportivas.</p>
         <p className="text-[10px] text-gray-600">Juega con responsabilidad (+18). Las decisiones finales son responsabilidad del usuario.</p>
       </footer>
+
+      {selectedMatch && <MatchModal match={selectedMatch} onClose={() => setSelectedMatch(null)} />}
 
       <AuthModal 
         isOpen={isAuthOpen} 
