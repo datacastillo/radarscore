@@ -1,11 +1,13 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { fetchRealMatches, isBookable } from '@/services/footballApi';
 import { Match } from '@/data/mockMatches';
 import MatchCard from '@/components/MatchCard';
 import MatchModal from '@/components/MatchModal';
+import AuthModal from '@/components/AuthModal';
+import { supabase } from '@/lib/supabase';
 import PickOfTheDay from '@/components/PickOfTheDay';
 import { 
   Bot, 
@@ -54,6 +56,33 @@ export default function PartidosPage() {
   const [loadingStandings, setLoadingStandings] = useState(false);
 
   const [selectedMatchForAI, setSelectedMatchForAI] = useState<Match | null>(null);
+
+  // El análisis del partido es solo para quienes tienen cuenta.
+  const [hasSession, setHasSession] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const pendingMatch = useRef<Match | null>(null);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setHasSession(!!data.session));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+      setHasSession(!!session);
+      if (session && pendingMatch.current) {
+        setSelectedMatchForAI(pendingMatch.current);
+        pendingMatch.current = null;
+        setAuthOpen(false);
+      }
+    });
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  const requestMatch = (m: Match) => {
+    if (hasSession) {
+      setSelectedMatchForAI(m);
+    } else {
+      pendingMatch.current = m;
+      setAuthOpen(true);
+    }
+  };
 
   // Reloj de 1 minuto: re-evalúa qué partidos ya empezaron sin recargar.
   const [tick, setTick] = useState(0);
@@ -236,7 +265,7 @@ export default function PartidosPage() {
                 {/* Pick del Día — destaca el mejor partido de TODA la cartelera,
                     sin importar la liga seleccionada arriba */}
                 {matches.length > 0 && (
-                  <PickOfTheDay matches={matches} onSelectMatch={setSelectedMatchForAI} />
+                  <PickOfTheDay matches={matches} onSelectMatch={requestMatch} />
                 )}
 
                 {filteredMatches.length === 0 ? (
@@ -248,7 +277,7 @@ export default function PartidosPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {filteredMatches.map(match => (
                       <div key={match.id} className="space-y-2">
-                        <MatchCard match={match} onSelect={setSelectedMatchForAI} />
+                        <MatchCard match={match} onSelect={requestMatch} />
                         <Link
                           href="/comunidad"
                           className="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white font-bold text-xs py-2 rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer border border-slate-800"
@@ -341,6 +370,15 @@ export default function PartidosPage() {
       {selectedMatchForAI && (
         <MatchModal match={selectedMatchForAI} onClose={() => setSelectedMatchForAI(null)} />
       )}
+
+      <AuthModal
+        isOpen={authOpen}
+        onClose={() => {
+          pendingMatch.current = null;
+          setAuthOpen(false);
+        }}
+        onSuccess={() => setAuthOpen(false)}
+      />
 
     </div>
   );

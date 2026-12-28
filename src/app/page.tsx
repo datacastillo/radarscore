@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import AuthModal from '@/components/AuthModal';
 import InfoTooltip from '@/components/InfoTooltip';
@@ -54,6 +54,8 @@ export default function DefinitiveHomePage() {
   const [liveMatch, setLiveMatch] = useState<Match | null>(null);
   const [upcoming, setUpcoming] = useState<Match[]>([]);
   const [selectedMatch, setSelectedMatch] = useState<Match | null>(null);
+  // Partido que quiso abrir un visitante sin sesión: se abre al iniciar sesión.
+  const pendingMatch = useRef<Match | null>(null);
   const [topTipsters, setTopTipsters] = useState<TopTipster[]>([]);
   const [totalTipsters, setTotalTipsters] = useState<number | null>(null);
   const [totalPicks, setTotalPicks] = useState<number | null>(null);
@@ -68,7 +70,13 @@ export default function DefinitiveHomePage() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user || null);
       if (event === 'SIGNED_IN') {
-        router.push('/comunidad');
+        if (pendingMatch.current) {
+          setSelectedMatch(pendingMatch.current);
+          pendingMatch.current = null;
+          setIsAuthOpen(false);
+        } else {
+          router.push('/comunidad');
+        }
       }
     });
 
@@ -158,7 +166,22 @@ export default function DefinitiveHomePage() {
 
   const handleAuthSuccess = () => {
     setIsAuthOpen(false);
+    if (pendingMatch.current) {
+      setSelectedMatch(pendingMatch.current);
+      pendingMatch.current = null;
+      return;
+    }
     router.push('/comunidad');
+  };
+
+  // El análisis del partido es solo para quienes tienen cuenta.
+  const requestMatch = (m: Match) => {
+    if (user) {
+      setSelectedMatch(m);
+    } else {
+      pendingMatch.current = m;
+      setIsAuthOpen(true);
+    }
   };
 
   // Cuota justa estimada a partir de la probabilidad real del modelo
@@ -254,7 +277,7 @@ export default function DefinitiveHomePage() {
         onMatches={() => router.push('/partidos')}
       />
 
-      <UpcomingMatchesStrip matches={upcoming} onSelect={setSelectedMatch} />
+      <UpcomingMatchesStrip matches={upcoming} onSelect={requestMatch} loggedIn={!!user} />
 
       {/* CONSOLA TÁCTICA INTERACTIVA */}
       <section className="px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto pb-20">

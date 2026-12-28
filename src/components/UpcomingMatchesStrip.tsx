@@ -5,7 +5,7 @@ import { Match } from '@/data/mockMatches';
 
 // Franja discreta de próximos partidos para la portada. Muestra solo
 // partidos reales que aún no empiezan, con las probabilidades del modelo.
-// Al tocar uno se abre el análisis sin necesidad de iniciar sesión.
+// Al tocar uno se abre el análisis; sin sesión, primero se pide iniciar sesión.
 
 const NOISE = new Set(['FC', 'CF', 'AFC', 'CD', 'SC', 'AC', 'AS', 'SD', 'UD', 'RC', 'SL', 'CA']);
 
@@ -31,9 +31,11 @@ function probsOf(m: Match) {
 export default function UpcomingMatchesStrip({
   matches,
   onSelect,
+  loggedIn,
 }: {
   matches: Match[];
   onSelect: (m: Match) => void;
+  loggedIn: boolean;
 }) {
   if (matches.length === 0) return null;
 
@@ -43,7 +45,7 @@ export default function UpcomingMatchesStrip({
         <div>
           <h2 className="text-lg sm:text-xl font-black text-white tracking-tight">Próximos partidos</h2>
           <p className="text-xs sm:text-sm text-slate-400 mt-1">
-            Toca uno para ver las probabilidades del modelo. No necesitas cuenta.
+            Toca uno para ver el análisis completo del modelo.
           </p>
         </div>
         <Link href="/partidos" className="text-xs font-bold text-emerald-300 hover:text-emerald-200 shrink-0">
@@ -103,7 +105,9 @@ export default function UpcomingMatchesStrip({
       </div>
 
       <p className="text-[11px] text-slate-500 mt-1">
-        Con una cuenta gratuita, la IA también redacta una lectura rápida de cada partido.
+        {loggedIn
+          ? 'La IA redacta una lectura rápida de cada partido.'
+          : 'El análisis completo y la lectura de la IA se desbloquean con una cuenta gratuita.'}
       </p>
     </section>
   );
