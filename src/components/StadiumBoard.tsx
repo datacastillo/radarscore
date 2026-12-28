@@ -326,7 +326,7 @@ function PenaltyGame() {
         </div>
       </div>
       <p className="mt-2.5 text-center text-[11px] text-slate-500">
-        Es solo un juego: no se guarda ni cuenta en el ranking.
+        Mientras decides tu pick, patea un penal. Es solo un juego: no se guarda ni cuenta en el ranking.
       </p>
     </div>
   );
@@ -362,30 +362,29 @@ export default function StadiumHero({
 
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-16 sm:pt-20 sm:pb-24 grid lg:grid-cols-[0.92fr_1.08fr] gap-10 lg:gap-12 items-center">
         <div className="space-y-6 text-left">
-          <h1 className="font-black italic uppercase leading-[0.9] tracking-[-0.035em] text-[2.9rem] sm:text-7xl lg:text-[5rem]">
-            <span className="block text-white">Patea el penal.</span>
-            <span className="block text-white">Sella tu pick.</span>
-            <span className="block text-transparent hs-outline">Nadie lo edita.</span>
+          <h1 className="font-black italic uppercase leading-[0.92] tracking-[-0.035em] text-[2.6rem] sm:text-6xl lg:text-[3.6rem] xl:text-[4.2rem]">
+            <span className="block text-white">Presumir es fácil.</span>
+            <span className="block text-transparent hs-outline">Probarlo, no.</span>
           </h1>
 
           <p className="text-base sm:text-lg text-slate-300/90 max-w-lg leading-relaxed">
-            RadarScore es la comunidad de tipsters donde cada pick se sella antes del partido, con su hora y su cuota, y no se puede editar ni borrar. Calienta con un penal y entra al ranking.
+            RadarScore es donde los tipsters sellan su pick antes del partido, con hora y cuota. Nadie lo edita ni lo borra, y el ranking se arma solo con resultados verificados. Así se ve quién sabe de verdad.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-3 pt-1">
             <button
               onClick={onPublish}
-              className="w-full sm:w-auto bg-emerald-400 hover:bg-emerald-300 text-black font-black px-7 py-4 rounded-2xl transition flex items-center justify-center gap-2.5 text-sm shadow-[0_10px_40px_-8px_rgba(16,229,138,0.7)] active:scale-95 cursor-pointer"
+              className="w-full sm:w-auto bg-emerald-400 hover:bg-emerald-300 text-black font-black px-7 py-4 rounded-2xl transition flex items-center justify-center gap-2.5 text-sm whitespace-nowrap shadow-[0_10px_40px_-8px_rgba(16,229,138,0.7)] active:scale-95 cursor-pointer"
             >
               <Zap className="w-5 h-5 fill-black" />
-              <span>{loggedIn ? 'Publicar un pick' : 'Publicar mi primer pick'}</span>
+              <span>{loggedIn ? 'Publicar un pick' : 'Publicar mi pick'}</span>
             </button>
             <button
               onClick={onMatches}
-              className="w-full sm:w-auto bg-white/[0.06] hover:bg-white/[0.12] text-white border border-white/15 px-7 py-4 rounded-2xl transition font-bold flex items-center justify-center gap-2.5 text-sm active:scale-95 cursor-pointer backdrop-blur"
+              className="w-full sm:w-auto bg-white/[0.06] hover:bg-white/[0.12] text-white border border-white/15 px-7 py-4 rounded-2xl transition font-bold flex items-center justify-center gap-2.5 text-sm whitespace-nowrap active:scale-95 cursor-pointer backdrop-blur"
             >
               <Activity className="w-5 h-5 text-emerald-400" />
-              <span>Ver partidos y probabilidades</span>
+              <span>Ver partidos</span>
             </button>
           </div>
 
