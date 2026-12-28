@@ -7,7 +7,7 @@ import InfoTooltip from '@/components/InfoTooltip';
 import { supabase } from '@/lib/supabase';
 import { fetchRealMatches, isBookable } from '@/services/footballApi';
 import { Match } from '@/data/mockMatches';
-import StadiumBoard, { FieldLines } from '@/components/StadiumBoard';
+import StadiumHero from '@/components/StadiumBoard';
 import { 
   ShieldCheck, 
   Bot, 
@@ -50,6 +50,7 @@ export default function DefinitiveHomePage() {
   const [loadingConsole, setLoadingConsole] = useState(true);
   const [featuredMatch, setFeaturedMatch] = useState<Match | null>(null);
   const [liveMatch, setLiveMatch] = useState<Match | null>(null);
+  const [heroPool, setHeroPool] = useState<Match[]>([]);
   const [topTipsters, setTopTipsters] = useState<TopTipster[]>([]);
   const [totalTipsters, setTotalTipsters] = useState<number | null>(null);
   const [totalPicks, setTotalPicks] = useState<number | null>(null);
@@ -117,6 +118,15 @@ export default function DefinitiveHomePage() {
             (a, b) => (b.aiPrediction?.confidence ?? 0) - (a.aiPrediction?.confidence ?? 0)
           )[0];
           setFeaturedMatch(best || null);
+
+          // Partidos para el boleto de prueba de la portada: los más próximos
+          // que aún no empiezan y tienen probabilidades reales.
+          setHeroPool(
+            [...pool]
+              .filter((m) => m.hasRealStats)
+              .sort((x, y) => String(x.kickoff || '').localeCompare(String(y.kickoff || '')))
+              .slice(0, 6)
+          );
 
           const live = matchesResult.find(m => {
             const status = (m.status as string) || '';
@@ -235,57 +245,14 @@ export default function DefinitiveHomePage() {
       <div className="fixed top-[-120px] left-1/2 -translate-x-1/2 w-[1000px] h-[550px] bg-emerald-500/15 blur-[160px] rounded-full pointer-events-none -z-10" />
       <div className="fixed top-1/3 -right-40 w-[500px] h-[500px] bg-cyan-500/10 blur-[160px] rounded-full pointer-events-none -z-10" />
 
-      <section className="relative px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto pt-10 pb-12 sm:pt-16 sm:pb-16">
-        <FieldLines />
-
-        <div className="relative grid lg:grid-cols-[1fr_1.05fr] gap-10 lg:gap-14 items-center">
-          <div className="space-y-6 text-left">
-            <h1 className="text-[2.6rem] sm:text-6xl lg:text-[4.25rem] font-black tracking-tight leading-[1.02] text-white">
-              Publica tu pick antes del partido.
-              <span className="block text-slate-500 mt-1">Nadie lo puede editar ni borrar.</span>
-            </h1>
-
-            <p className="text-base sm:text-lg text-slate-400 max-w-xl leading-relaxed">
-              La comunidad de tipsters con historial verificable: cada pick se sella con su hora, su cuota y, si quieres, la captura del boleto. Además, probabilidades del modelo para cada partido.
-            </p>
-
-            <div className="flex flex-col sm:flex-row gap-3 pt-1">
-              <button
-                onClick={() => (user ? router.push('/comunidad') : setIsAuthOpen(true))}
-                className="w-full sm:w-auto bg-emerald-500 hover:bg-emerald-400 text-black font-black px-7 py-4 rounded-2xl transition flex items-center justify-center gap-2.5 text-sm shadow-xl shadow-emerald-500/20 active:scale-95 cursor-pointer"
-              >
-                <Zap className="w-5 h-5 fill-black" />
-                <span>{user ? 'Publicar un pick' : 'Publicar mi primer pick'}</span>
-              </button>
-              <button
-                onClick={() => router.push('/partidos')}
-                className="w-full sm:w-auto bg-white/[0.04] hover:bg-white/[0.08] text-slate-100 border border-white/10 px-7 py-4 rounded-2xl transition font-bold flex items-center justify-center gap-2.5 text-sm active:scale-95 cursor-pointer"
-              >
-                <Activity className="w-5 h-5 text-emerald-400" />
-                <span>Ver partidos y probabilidades</span>
-              </button>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-400 pt-1">
-              <span className="inline-flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5 text-cyan-400" /> Sellado antes del partido
-              </span>
-              {totalPicks !== null && totalPicks > 0 && (
-                <span>
-                  <b className="text-slate-200">{totalPicks}</b> picks publicados
-                </span>
-              )}
-              {totalTipsters !== null && totalTipsters > 0 && (
-                <span>
-                  <b className="text-slate-200">{totalTipsters}</b> tipsters
-                </span>
-              )}
-            </div>
-          </div>
-
-          <StadiumBoard onPublish={() => (user ? router.push('/comunidad') : setIsAuthOpen(true))} />
-        </div>
-      </section>
+      <StadiumHero
+        pool={heroPool}
+        totalPicks={totalPicks}
+        totalTipsters={totalTipsters}
+        loggedIn={!!user}
+        onPublish={() => (user ? router.push('/comunidad') : setIsAuthOpen(true))}
+        onMatches={() => router.push('/partidos')}
+      />
 
       {/* CONSOLA TÁCTICA INTERACTIVA */}
       <section className="px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto pb-20">

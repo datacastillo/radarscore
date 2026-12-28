@@ -1,55 +1,27 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { supabase } from '@/lib/supabase';
+import { Match } from '@/data/mockMatches';
+import { Zap, Activity, Lock, RotateCcw } from 'lucide-react';
 
-// Marcador de estadio: muestra los últimos picks REALES sellados por la
-// comunidad con letras que giran, como un tablero de estadio. No inventa
-// nada: si no hay picks, muestra una invitación a publicar el primero.
-
-const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-
-interface BoardTicket {
-  id: string;
-  match_title: string | null;
-  selection: string | null;
-  odds: number | null;
-  status: string | null;
-  image_url: string | null;
-  created_at: string;
-  profiles: { username: string | null } | { username: string | null }[] | null;
-}
+// Portada "noche de estadio": reflectores que se encienden, césped en
+// perspectiva, un boleto de prueba que el visitante puede SELLAR con sello
+// animado, y una cinta con los últimos picks reales de la comunidad.
+// El boleto de prueba no guarda nada y lo dice; la cinta solo muestra datos
+// reales de la base de datos.
 
 const NOISE = new Set(['FC', 'CF', 'AFC', 'CD', 'SC', 'AC', 'AS', 'SD', 'UD', 'RC', 'SL', 'CA']);
 
-function shortTeam(name: string): string {
+function shortTeam(name: string, max = 12): string {
   const clean = name
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .toUpperCase()
-    .replace(/[^A-Z0-9 ]/g, ' ')
+    .replace(/[^A-Za-z0-9 ]/g, ' ')
     .split(/\s+/)
-    .filter((w) => w && !NOISE.has(w))
+    .filter((w) => w && !NOISE.has(w.toUpperCase()))
     .join(' ');
-  return (clean || name.toUpperCase()).slice(0, 9).trim();
-}
-
-function matchLabel(title: string | null): string {
-  if (!title) return 'PARTIDO';
-  const parts = title.split(/\s+vs\.?\s+/i);
-  if (parts.length === 2) return `${shortTeam(parts[0])}-${shortTeam(parts[1])}`.slice(0, 20);
-  return shortTeam(title).slice(0, 20);
-}
-
-function oddsLabel(odds: number | null): string {
-  if (!odds || odds <= 1) return '';
-  return odds >= 10 ? `@${odds.toFixed(1)}` : `@${odds.toFixed(2)}`;
-}
-
-function usernameOf(t: BoardTicket): string {
-  const p = Array.isArray(t.profiles) ? t.profiles[0] : t.profiles;
-  return p?.username || 'tipster';
+  return (clean || name).slice(0, max).trim();
 }
 
 function useReducedMotion(): boolean {
@@ -64,123 +36,256 @@ function useReducedMotion(): boolean {
   return reduced;
 }
 
-function FlapCell({
-  char,
-  delay,
-  run,
-  reduced,
-  tone,
-}: {
-  char: string;
-  delay: number;
-  run: number;
-  reduced: boolean;
-  tone: 'amber' | 'light';
-}) {
-  const [shown, setShown] = useState(reduced || char === ' ' ? char : ' ');
-  const [tick, setTick] = useState(0);
+type Choice = 'home' | 'draw' | 'away';
 
-  useEffect(() => {
-    if (reduced || char === ' ') {
-      setShown(char);
-      return;
+function SealDemo({
+  pool,
+  onPublish,
+}: {
+  pool: Match[];
+  onPublish: () => void;
+}) {
+  const [idx, setIdx] = useState(0);
+  const [choice, setChoice] = useState<Choice | null>(null);
+  const [sealedAt, setSealedAt] = useState<string | null>(null);
+  const [burst, setBurst] = useState(0);
+  const ticketRef = useRef<HTMLDivElement>(null);
+
+  const m = pool[idx % Math.max(pool.length, 1)];
+
+  const reset = (next: boolean) => {
+    setChoice(null);
+    setSealedAt(null);
+    if (next) setIdx((i) => i + 1);
+  };
+
+  if (!m) {
+    return (
+      <div className="relative rounded-3xl border border-white/10 bg-[#0a0f1c]/85 backdrop-blur p-8 text-center space-y-3 max-w-md ml-auto w-full">
+        <p className="text-lg font-black text-white">Sé el primero en sellar un pick</p>
+        <p className="text-sm text-slate-400">Cuando haya partidos disponibles podrás elegir uno aquí.</p>
+        <button
+          onClick={onPublish}
+          className="bg-emerald-500 hover:bg-emerald-400 text-black font-black px-5 py-3 rounded-xl text-sm cursor-pointer"
+        >
+          Publicar un pick
+        </button>
+      </div>
+    );
+  }
+
+  const p = m.probs ?? m.probabilities;
+  const hasProbs = !!p && Math.round(p.home + p.draw + p.away) >= 98 && m.hasRealStats !== false;
+  const homeN = shortTeam(m.homeTeam.name, 16);
+  const awayN = shortTeam(m.awayTeam.name, 16);
+  const label: Record<Choice, string> = {
+    home: `Gana ${homeN}`,
+    draw: 'Empate',
+    away: `Gana ${awayN}`,
+  };
+  const when = m.kickoff
+    ? new Date(m.kickoff).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })
+    : m.time;
+  const sealed = sealedAt !== null;
+
+  const seal = () => {
+    if (!choice || sealed) return;
+    setSealedAt(
+      new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    );
+    setBurst((b) => b + 1);
+    try {
+      navigator.vibrate?.(30);
+    } catch {
+      /* sin vibración */
     }
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    const steps = 4 + Math.floor(Math.random() * 3);
-    for (let i = 0; i <= steps; i++) {
-      timers.push(
-        setTimeout(() => {
-          setShown(i === steps ? char : GLYPHS[Math.floor(Math.random() * GLYPHS.length)]);
-          setTick((n) => n + 1);
-        }, delay + i * 55)
-      );
-    }
-    return () => timers.forEach(clearTimeout);
-  }, [char, run, delay, reduced]);
+  };
+
+  const options: { key: Choice; sym: string; name: string; prob?: number }[] = [
+    { key: 'home', sym: '1', name: 'Local', prob: p?.home },
+    { key: 'draw', sym: 'X', name: 'Empate', prob: p?.draw },
+    { key: 'away', sym: '2', name: 'Visita', prob: p?.away },
+  ];
 
   return (
-    <span
-      className="relative inline-flex items-center justify-center w-[12px] sm:w-[17px] h-[21px] sm:h-[30px] rounded-[3px] bg-[#0b1120] border border-white/[0.06] overflow-hidden"
-      aria-hidden="true"
-    >
-      <span
-        key={tick}
-        className={`flap-face font-mono font-black text-[12px] sm:text-[17px] leading-none ${
-          tone === 'amber' ? 'text-amber-300' : 'text-slate-100'
+    <div className="relative w-full max-w-[400px] mx-auto lg:ml-auto lg:mr-0 hs-float">
+      {/* Boleto */}
+      <div
+        ref={ticketRef}
+        key={burst}
+        className={`relative text-[#16130c] rounded-[22px] shadow-[0_40px_90px_-20px_rgba(0,0,0,0.9),0_0_60px_-10px_rgba(16,229,138,0.35)] ${
+          sealed ? 'hs-thump' : ''
         }`}
+        style={{ background: '#f5f0e2' }}
       >
-        {shown === ' ' ? '\u00A0' : shown}
-      </span>
-      <span className="absolute inset-x-0 top-1/2 h-px bg-black/70" />
-    </span>
+        {/* Cabecera */}
+        <div className="flex items-center justify-between gap-2 px-5 pt-4 pb-3">
+          <span className="text-[10px] font-black tracking-[0.18em] text-[#16130c]/60">RADARSCORE · BOLETO DE PRUEBA</span>
+          <span className="text-[10px] font-bold text-[#16130c]/60 shrink-0">{when}</span>
+        </div>
+
+        {/* Equipos */}
+        <div className="px-5 pb-3">
+          <p className="text-[11px] font-bold text-[#16130c]/55 mb-2.5 truncate">{m.league}</p>
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+            <div className="flex flex-col items-center gap-1.5 text-center min-w-0">
+              {m.homeTeam.logo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={m.homeTeam.logo} alt="" className="w-11 h-11 object-contain" />
+              ) : (
+                <div className="w-11 h-11 rounded-full bg-[#16130c]/10" />
+              )}
+              <span className="text-[13px] font-black leading-tight line-clamp-2">{homeN}</span>
+            </div>
+            <span className="text-xs font-black text-[#16130c]/40">VS</span>
+            <div className="flex flex-col items-center gap-1.5 text-center min-w-0">
+              {m.awayTeam.logo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={m.awayTeam.logo} alt="" className="w-11 h-11 object-contain" />
+              ) : (
+                <div className="w-11 h-11 rounded-full bg-[#16130c]/10" />
+              )}
+              <span className="text-[13px] font-black leading-tight line-clamp-2">{awayN}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Opciones 1 X 2 */}
+        <div className="px-5 pb-4">
+          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Tu pick">
+            {options.map((o) => {
+              const on = choice === o.key;
+              return (
+                <button
+                  key={o.key}
+                  role="radio"
+                  aria-checked={on}
+                  disabled={sealed}
+                  onClick={() => setChoice(o.key)}
+                  className={`rounded-xl py-2.5 flex flex-col items-center transition active:scale-95 cursor-pointer disabled:cursor-default border-2 ${
+                    on
+                      ? 'bg-[#16130c] text-amber-300 border-[#16130c] scale-[1.03]'
+                      : 'bg-white/60 text-[#16130c] border-[#16130c]/15 hover:border-[#16130c]/50'
+                  }`}
+                >
+                  <span className="text-xl font-black leading-none">{o.sym}</span>
+                  <span className={`text-[10px] font-bold mt-1 ${on ? 'text-amber-200/80' : 'text-[#16130c]/55'}`}>
+                    {hasProbs && typeof o.prob === 'number' ? `${Math.round(o.prob)}% modelo` : o.name}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Perforación */}
+        <div className="relative h-5">
+          <span className="absolute -left-2.5 top-0 w-5 h-5 rounded-full bg-[#06080f]" />
+          <span className="absolute -right-2.5 top-0 w-5 h-5 rounded-full bg-[#06080f]" />
+          <div className="absolute inset-x-4 top-[10px] border-t-2 border-dashed border-[#16130c]/25" />
+        </div>
+
+        {/* Pie */}
+        <div className="px-5 pt-3 pb-5 space-y-3">
+          {!sealed ? (
+            <>
+              <button
+                onClick={seal}
+                disabled={!choice}
+                className="w-full rounded-xl py-3.5 font-black text-sm tracking-wide transition active:scale-[0.97] cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 bg-[#e0452b] hover:bg-[#ee5136] text-white shadow-[0_6px_0_0_#9c2b18] active:shadow-[0_2px_0_0_#9c2b18] active:translate-y-1"
+              >
+                {choice ? `Sellar: ${label[choice]}` : 'Elige 1, X o 2 para sellar'}
+              </button>
+              <p className="text-[10px] text-center text-[#16130c]/50">
+                Boleto de prueba: no se guarda ni cuenta en el ranking.
+              </p>
+            </>
+          ) : (
+            <div className="space-y-2.5 hs-rise">
+              <p className="text-center text-xs font-bold text-[#16130c]/70">
+                Sellado a las <span className="font-black text-[#16130c]">{sealedAt}</span>. Ya no se puede editar.
+              </p>
+              <button
+                onClick={onPublish}
+                className="w-full rounded-xl py-3.5 font-black text-sm bg-emerald-500 hover:bg-emerald-400 text-black flex items-center justify-center gap-2 cursor-pointer active:scale-[0.97] transition"
+              >
+                <Zap className="w-4 h-4 fill-black" /> Publicar de verdad
+              </button>
+              <button
+                onClick={() => reset(true)}
+                className="w-full text-[11px] font-bold text-[#16130c]/60 hover:text-[#16130c] flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" /> Probar con otro partido
+              </button>
+            </div>
+          )}
+
+          {/* Código de barras decorativo */}
+          <div
+            aria-hidden="true"
+            className="h-6 opacity-70"
+            style={{
+              backgroundImage:
+                'repeating-linear-gradient(90deg,#16130c 0 2px,transparent 2px 4px,#16130c 4px 5px,transparent 5px 8px,#16130c 8px 11px,transparent 11px 13px)',
+            }}
+          />
+        </div>
+
+        {/* Sello */}
+        {sealed && choice && (
+          <>
+            <div className="hs-stamp absolute left-1/2 top-[46%] pointer-events-none select-none">
+              <div className="border-[5px] border-double border-[#e0452b] text-[#e0452b] rounded-xl px-5 py-2 text-center bg-[#f5f0e2]/10 backdrop-blur-[1px]">
+                <p className="text-4xl font-black tracking-[0.12em] leading-none">SELLADO</p>
+                <p className="text-[11px] font-black tracking-widest mt-1 truncate max-w-[220px]">{label[choice]}</p>
+              </div>
+            </div>
+            {/* Onda y destellos */}
+            <span className="hs-ring absolute left-1/2 top-[46%] w-24 h-24 rounded-full border-2 border-[#e0452b]/70 pointer-events-none" />
+            {Array.from({ length: 14 }).map((_, i) => {
+              const ang = (i / 14) * Math.PI * 2;
+              return (
+                <span
+                  key={i}
+                  className="hs-spark absolute left-1/2 top-[46%] w-1.5 h-1.5 rounded-full pointer-events-none"
+                  style={
+                    {
+                      background: i % 2 ? '#fbbf24' : '#10e58a',
+                      '--dx': `${Math.cos(ang) * (90 + (i % 3) * 30)}px`,
+                      '--dy': `${Math.sin(ang) * (70 + (i % 4) * 22)}px`,
+                    } as CSSProperties
+                  }
+                />
+              );
+            })}
+          </>
+        )}
+      </div>
+    </div>
   );
 }
 
-function FlapText({
-  text,
-  width,
-  run,
-  baseDelay,
-  reduced,
-  tone,
-  align = 'left',
-  label,
-}: {
-  text: string;
-  width: number;
-  run: number;
-  baseDelay: number;
-  reduced: boolean;
-  tone: 'amber' | 'light';
-  align?: 'left' | 'right';
-  label: string;
-}) {
-  const padded = align === 'right' ? text.padStart(width, ' ') : text.padEnd(width, ' ');
-  return (
-    <span className="inline-flex gap-[2px]" role="text" aria-label={label}>
-      {padded
-        .slice(0, width)
-        .split('')
-        .map((c, i) => (
-          <FlapCell key={i} char={c} delay={baseDelay + i * 28} run={run} reduced={reduced} tone={tone} />
-        ))}
-    </span>
-  );
+interface TickerTicket {
+  id: string;
+  match_title: string | null;
+  selection: string | null;
+  odds: number | null;
+  image_url: string | null;
+  profiles: { username: string | null } | { username: string | null }[] | null;
 }
 
-const STATUS_CHIP: Record<string, { label: string; cls: string }> = {
-  PENDING: { label: 'Sellado', cls: 'text-amber-300 border-amber-400/30 bg-amber-400/10' },
-  WIN: { label: 'Ganado', cls: 'text-emerald-300 border-emerald-400/30 bg-emerald-400/10' },
-  WON: { label: 'Ganado', cls: 'text-emerald-300 border-emerald-400/30 bg-emerald-400/10' },
-  LOSS: { label: 'Perdido', cls: 'text-rose-300 border-rose-400/30 bg-rose-400/10' },
-  LOST: { label: 'Perdido', cls: 'text-rose-300 border-rose-400/30 bg-rose-400/10' },
-  VOID: { label: 'Nulo', cls: 'text-slate-300 border-slate-400/30 bg-slate-400/10' },
-};
-
-export default function StadiumBoard({ onPublish }: { onPublish: () => void }) {
-  const reduced = useReducedMotion();
-  const [tickets, setTickets] = useState<BoardTicket[] | null>(null);
-  const [runs, setRuns] = useState<number[]>([0, 0, 0, 0, 0]);
-  const [focus, setFocus] = useState(0);
-  const topId = useRef<string | null>(null);
+function PickTicker() {
+  const [rows, setRows] = useState<TickerTicket[]>([]);
 
   useEffect(() => {
     let alive = true;
     const load = async () => {
       const { data } = await supabase
         .from('tickets')
-        .select('id, match_title, selection, odds, status, image_url, created_at, profiles(username)')
+        .select('id, match_title, selection, odds, image_url, profiles(username)')
         .order('created_at', { ascending: false })
-        .limit(5);
-      if (!alive || !data) return;
-      const list = data as unknown as BoardTicket[];
-      setTickets(list);
-      if (topId.current && list[0] && list[0].id !== topId.current) {
-        // Llegó un pick nuevo: se vuelve a girar todo el tablero.
-        setRuns((r) => r.map((n) => n + 1));
-        setFocus(0);
-      }
-      topId.current = list[0]?.id ?? null;
+        .limit(10);
+      if (alive && data) setRows(data as unknown as TickerTicket[]);
     };
     load();
     const poll = setInterval(() => {
@@ -192,161 +297,156 @@ export default function StadiumBoard({ onPublish }: { onPublish: () => void }) {
     };
   }, []);
 
-  // Cada pocos segundos el resaltado pasa a la siguiente fila y esa fila gira.
-  useEffect(() => {
-    if (reduced || !tickets || tickets.length < 2) return;
-    const id = setInterval(() => {
-      if (document.hidden) return;
-      setFocus((f) => {
-        const next = (f + 1) % tickets.length;
-        setRuns((r) => r.map((n, i) => (i === next ? n + 1 : n)));
-        return next;
-      });
-    }, 6500);
-    return () => clearInterval(id);
-  }, [reduced, tickets]);
+  if (rows.length === 0) return null;
+
+  const chip = (t: TickerTicket, k: string) => {
+    const parts = (t.match_title || '').split(/\s+vs\.?\s+/i);
+    const label = parts.length === 2 ? `${shortTeam(parts[0], 14)} - ${shortTeam(parts[1], 14)}` : shortTeam(t.match_title || 'Partido', 28);
+    const prof = Array.isArray(t.profiles) ? t.profiles[0] : t.profiles;
+    const sel = t.selection && t.selection !== 'Ver Ticket' ? t.selection : null;
+    return (
+      <span
+        key={k}
+        className="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-white/[0.05] pl-3 pr-3.5 py-1.5 text-xs whitespace-nowrap"
+      >
+        <span className="font-black text-white">{label}</span>
+        {sel && <span className="text-amber-200 font-bold max-w-[140px] truncate">{sel}</span>}
+        {t.odds && t.odds > 1 && <span className="font-black text-amber-300">@{t.odds}</span>}
+        {t.image_url && <span className="text-[10px] font-bold text-sky-300">con captura</span>}
+        <span className="text-slate-500">@{prof?.username || 'tipster'}</span>
+      </span>
+    );
+  };
 
   return (
-    <div className="relative rounded-3xl border border-white/10 bg-[#0a0f1c]/90 backdrop-blur-sm shadow-[0_30px_80px_-30px_rgba(16,185,129,0.35)] overflow-hidden">
-      <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-white/[0.07]">
-        <div className="flex items-center gap-2.5">
-          <span className="relative flex h-2.5 w-2.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />
-            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400" />
+    <div className="relative border-y border-white/10 bg-black/45 backdrop-blur-md">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-4 py-2.5">
+        <span className="shrink-0 flex items-center gap-2 text-[11px] font-black text-white">
+          <span className="relative flex h-2 w-2">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-70" />
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500" />
           </span>
-          <h2 className="text-sm font-extrabold text-white tracking-tight">Últimos picks sellados</h2>
-        </div>
-        <span className="text-[11px] text-slate-400">Se actualiza solo</span>
-      </div>
-
-      <div className="p-3 sm:p-4 space-y-2.5">
-        {tickets === null && (
-          <div className="space-y-2.5" aria-hidden="true">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="h-[74px] sm:h-[88px] rounded-2xl bg-white/[0.03] animate-pulse" />
-            ))}
+          Recién sellados
+        </span>
+        <div className="relative overflow-hidden flex-1 hs-ticker-mask">
+          <div className={rows.length >= 3 ? 'hs-ticker flex w-max gap-3' : 'flex gap-3 overflow-x-auto'}>
+            {rows.map((t) => chip(t, t.id))}
+            {rows.length >= 3 && rows.map((t) => chip(t, `${t.id}-b`))}
           </div>
-        )}
-
-        {tickets !== null && tickets.length === 0 && (
-          <div className="px-4 py-10 text-center space-y-3">
-            <p className="text-sm font-bold text-white">Aún no hay picks publicados.</p>
-            <p className="text-xs text-slate-400 max-w-xs mx-auto">
-              El primero que se selle aparecerá aquí, con su hora y su cuota.
-            </p>
-            <button
-              onClick={onPublish}
-              className="mt-1 bg-emerald-500 hover:bg-emerald-400 text-black font-black px-5 py-2.5 rounded-xl text-xs cursor-pointer transition"
-            >
-              Publicar el primer pick
-            </button>
-          </div>
-        )}
-
-        {tickets?.map((t, i) => {
-          const active = i === focus;
-          const chip = STATUS_CHIP[(t.status || 'PENDING').toUpperCase()] || STATUS_CHIP.PENDING;
-          const time = new Date(t.created_at).toLocaleString([], {
-            day: '2-digit',
-            month: 'short',
-            hour: '2-digit',
-            minute: '2-digit',
-          });
-          const odds = oddsLabel(t.odds);
-          return (
-            <div
-              key={t.id}
-              className={`rounded-2xl px-3 sm:px-4 py-3 border transition-colors duration-500 ${
-                active ? 'border-amber-400/40 bg-amber-400/[0.05]' : 'border-white/[0.06] bg-white/[0.02]'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <FlapText
-                  text={matchLabel(t.match_title)}
-                  width={20}
-                  run={runs[i] ?? 0}
-                  baseDelay={i * 140}
-                  reduced={reduced}
-                  tone="light"
-                  label={t.match_title || 'Partido'}
-                />
-                {odds && (
-                  <FlapText
-                    text={odds}
-                    width={5}
-                    run={runs[i] ?? 0}
-                    baseDelay={i * 140 + 500}
-                    reduced={reduced}
-                    tone="amber"
-                    align="right"
-                    label={`Cuota ${odds.replace('@', '')}`}
-                  />
-                )}
-              </div>
-              <div className="mt-2 flex items-center justify-between gap-3 text-[11px] sm:text-xs">
-                <span className="truncate text-slate-200">
-                  {t.selection && t.selection !== 'Ver Ticket' ? (
-                    <>
-                      <span className="text-slate-500">Pick: </span>
-                      <span className="font-bold text-amber-200">{t.selection}</span>
-                    </>
-                  ) : (
-                    <span className="text-slate-500">Boleto adjunto</span>
-                  )}
-                </span>
-                <span className="flex items-center gap-1.5 shrink-0">
-                  {t.image_url && (
-                    <span className="px-1.5 py-0.5 rounded border border-sky-400/30 bg-sky-400/10 text-sky-300 font-bold text-[10px]">
-                      Con captura
-                    </span>
-                  )}
-                  <span className={`px-1.5 py-0.5 rounded border font-bold text-[10px] ${chip.cls}`}>{chip.label}</span>
-                </span>
-              </div>
-              <p className="mt-1 text-[10px] sm:text-[11px] text-slate-500">
-                @{usernameOf(t)} · {time}
-              </p>
-            </div>
-          );
-        })}
-      </div>
-
-      {tickets !== null && tickets.length > 0 && (
-        <div className="px-4 sm:px-5 py-3 border-t border-white/[0.07] flex items-center justify-between gap-3">
-          <p className="text-[11px] text-slate-400">Cada pick se sella antes del partido y no se puede editar.</p>
-          <Link href="/comunidad" className="text-[11px] font-bold text-emerald-300 hover:text-emerald-200 shrink-0">
-            Ver todos los picks
-          </Link>
         </div>
-      )}
+      </div>
     </div>
   );
 }
 
-// Líneas de campo muy tenues para el fondo de la portada.
-// 'sport' queda preparado para cambiar a campo de fútbol americano más adelante.
-export function FieldLines({ sport = 'futbol' }: { sport?: 'futbol' }) {
-  if (sport !== 'futbol') return null;
+export default function StadiumHero({
+  pool,
+  totalPicks,
+  totalTipsters,
+  loggedIn,
+  onPublish,
+  onMatches,
+}: {
+  pool: Match[];
+  totalPicks: number | null;
+  totalTipsters: number | null;
+  loggedIn: boolean;
+  onPublish: () => void;
+  onMatches: () => void;
+}) {
+  const reduced = useReducedMotion();
+
   return (
-    <svg
-      aria-hidden="true"
-      className="absolute inset-0 w-full h-full text-emerald-300 opacity-[0.07] pointer-events-none"
-      viewBox="0 0 1200 700"
-      preserveAspectRatio="xMidYMid slice"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-    >
-      <rect x="60" y="50" width="1080" height="600" rx="6" />
-      <line x1="600" y1="50" x2="600" y2="650" />
-      <circle cx="600" cy="350" r="92" />
-      <circle cx="600" cy="350" r="4" fill="currentColor" />
-      <rect x="60" y="205" width="165" height="290" />
-      <rect x="60" y="275" width="55" height="150" />
-      <rect x="975" y="205" width="165" height="290" />
-      <rect x="1085" y="275" width="55" height="150" />
-      <path d="M225 305 A 92 92 0 0 1 225 395" />
-      <path d="M975 305 A 92 92 0 0 0 975 395" />
-    </svg>
+    <section className="relative overflow-hidden bg-[#04060c]">
+      {/* Reflectores */}
+      <div aria-hidden="true" className="absolute inset-0 pointer-events-none">
+        <div className={`hs-beam hs-beam-l ${reduced ? 'hs-beam-on' : ''}`} />
+        <div className={`hs-beam hs-beam-r ${reduced ? 'hs-beam-on' : ''}`} />
+        <div className="absolute top-3 left-[3%] flex gap-1.5">
+          {[0, 1, 2, 3].map((i) => (
+            <span key={i} className="w-2 h-2 rounded-full bg-amber-100 shadow-[0_0_14px_5px_rgba(255,240,190,0.75)]" />
+          ))}
+        </div>
+        <div className="absolute top-3 right-[3%] flex gap-1.5">
+          {[0, 1, 2, 3].map((i) => (
+            <span key={i} className="w-2 h-2 rounded-full bg-amber-100 shadow-[0_0_14px_5px_rgba(255,240,190,0.75)]" />
+          ))}
+        </div>
+
+        {/* Césped en perspectiva */}
+        <div className="absolute inset-x-0 bottom-0 h-[62%] hs-pitch-wrap">
+          <div className="hs-pitch absolute inset-x-[-25%] bottom-[-20%] h-[135%]">
+            <svg
+              className="absolute inset-0 w-full h-full"
+              viewBox="0 0 1200 700"
+              preserveAspectRatio="none"
+              fill="none"
+              stroke="rgba(255,255,255,0.55)"
+              strokeWidth="3"
+            >
+              <rect x="60" y="50" width="1080" height="600" />
+              <line x1="600" y1="50" x2="600" y2="650" />
+              <circle cx="600" cy="350" r="92" />
+              <rect x="60" y="205" width="165" height="290" />
+              <rect x="975" y="205" width="165" height="290" />
+            </svg>
+          </div>
+        </div>
+        <div className="absolute inset-0 bg-gradient-to-b from-[#04060c]/60 via-transparent to-[#04060c]/40" />
+      </div>
+
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-14 sm:pt-20 sm:pb-20 grid lg:grid-cols-[1.1fr_0.9fr] gap-12 lg:gap-8 items-center">
+        <div className="space-y-6 text-left">
+          <h1 className="font-black italic uppercase leading-[0.9] tracking-[-0.035em] text-[2.9rem] sm:text-7xl lg:text-[5.4rem]">
+            <span className="block text-white">Sella tu pick</span>
+            <span className="block text-white">antes del pitazo.</span>
+            <span className="block text-transparent hs-outline">Nadie lo edita.</span>
+          </h1>
+
+          <p className="text-base sm:text-lg text-slate-300/90 max-w-lg leading-relaxed">
+            Tu pick queda con hora y cuota, sin poder editarse ni borrarse. Sube la captura de tu boleto y escala en el ranking con resultados verificados.
+          </p>
+
+          <div className="flex flex-col sm:flex-row gap-3 pt-1">
+            <button
+              onClick={onPublish}
+              className="w-full sm:w-auto bg-emerald-400 hover:bg-emerald-300 text-black font-black px-7 py-4 rounded-2xl transition flex items-center justify-center gap-2.5 text-sm shadow-[0_10px_40px_-8px_rgba(16,229,138,0.7)] active:scale-95 cursor-pointer"
+            >
+              <Zap className="w-5 h-5 fill-black" />
+              <span>{loggedIn ? 'Publicar un pick' : 'Publicar mi primer pick'}</span>
+            </button>
+            <button
+              onClick={onMatches}
+              className="w-full sm:w-auto bg-white/[0.06] hover:bg-white/[0.12] text-white border border-white/15 px-7 py-4 rounded-2xl transition font-bold flex items-center justify-center gap-2.5 text-sm active:scale-95 cursor-pointer backdrop-blur"
+            >
+              <Activity className="w-5 h-5 text-emerald-400" />
+              <span>Ver partidos y probabilidades</span>
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-300/80">
+            <span className="inline-flex items-center gap-1.5">
+              <Lock className="w-3.5 h-3.5 text-cyan-300" /> Sellado antes del partido
+            </span>
+            {totalPicks !== null && totalPicks > 0 && (
+              <span>
+                <b className="text-white">{totalPicks}</b> picks publicados
+              </span>
+            )}
+            {totalTipsters !== null && totalTipsters > 0 && (
+              <span>
+                <b className="text-white">{totalTipsters}</b> tipsters
+              </span>
+            )}
+          </div>
+        </div>
+
+        <SealDemo pool={pool} onPublish={onPublish} />
+      </div>
+
+      <div className="relative z-10">
+        <PickTicker />
+      </div>
+    </section>
   );
 }
