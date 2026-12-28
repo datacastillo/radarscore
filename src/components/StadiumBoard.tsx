@@ -30,6 +30,7 @@ function PenaltyGame() {
   const [streak, setStreak] = useState(0);
   const [best, setBest] = useState(0);
   const [played, setPlayed] = useState(false);
+  const [kickTime, setKickTime] = useState('');
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   useEffect(() => {
@@ -50,6 +51,7 @@ function PenaltyGame() {
     setKeeper(k);
     setPhase('flying');
     setPlayed(true);
+    setKickTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
     try {
       navigator.vibrate?.(15);
     } catch {
@@ -125,12 +127,12 @@ function PenaltyGame() {
         }}
       >
         {/* Gradas con flashes de cámaras */}
-        <div aria-hidden="true" className="absolute inset-x-0 top-0 h-[13%]">
+        <div aria-hidden="true" className="absolute inset-x-0 top-0 h-[6%]">
           {stands.map((s, i) => (
             <span
               key={i}
               className="hs-flash-dot absolute w-[3px] h-[3px] rounded-full bg-white"
-              style={{ left: `${s.x}%`, top: `${s.y * 9 + 4}%`, animationDelay: `${s.d}s` }}
+              style={{ left: `${s.x}%`, top: `${s.y * 10 + 6}%`, animationDelay: `${s.d}s` }}
             />
           ))}
         </div>
@@ -139,7 +141,7 @@ function PenaltyGame() {
         <div
           aria-hidden="true"
           className="absolute inset-x-0 flex items-center overflow-hidden bg-[#0b1326] border-y border-white/10"
-          style={{ top: '13%', height: '5%' }}
+          style={{ top: '6%', height: '5%' }}
         >
           <div className="hs-board flex w-max whitespace-nowrap text-[9px] sm:text-[11px] font-black tracking-[0.25em] text-emerald-300/80">
             {Array.from({ length: 10 }).map((_, i) => (
@@ -288,6 +290,9 @@ function PenaltyGame() {
               style={{ textShadow: goal ? '0 0 30px rgba(16,229,138,0.9), 0 4px 0 #047857' : '0 0 24px rgba(251,191,36,0.7), 0 4px 0 #92400e' }}
             >
               {goal ? '¡Goool!' : '¡Atajó!'}
+            </span>
+            <span className="mt-2 rounded-full bg-black/60 backdrop-blur border border-white/15 px-3 py-1 text-[10px] sm:text-xs font-bold text-slate-100">
+              Tiro sellado a las {kickTime}: ya no se puede cambiar. Igual que tus picks.
             </span>
             {goal && streak >= 2 && (
               <span className="mt-1.5 text-xs sm:text-sm font-black text-emerald-200 flex items-center gap-1">
