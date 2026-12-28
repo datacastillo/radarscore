@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { Match } from '@/data/mockMatches';
@@ -471,15 +470,7 @@ export default function MatchModal({ match, onClose }: MatchModalProps) {
           </p>
         </section>
 
-        {/* CTA */}
-        <div className="px-5 pb-5">
-          <Link
-            href="/comunidad"
-            className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-3 rounded-xl transition text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 focus-visible:outline-2 focus-visible:outline-white"
-          >
-            Publicar este pick en Comunidad
-          </Link>
-        </div>
+        <div className="h-3" />
       </div>
     </div>
   );
