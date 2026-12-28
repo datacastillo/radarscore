@@ -160,7 +160,17 @@ svg.hs-keeper.is-dive { transition-delay: 0.08s; }
   100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.3); }
 }
 
+.hs-minstamp {
+  transform: translate(-50%, -50%) rotate(-12deg);
+  animation: hsMini 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.3) 0.12s both;
+}
+@keyframes hsMini {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(2.6) rotate(-24deg); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-12deg); }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .hs-minstamp { animation: none !important; }
   .hs-beam { animation: none; opacity: 0.5; }
   .hs-flash-dot, .hs-board, .hs-zone-hint span, .hs-net, .hs-shake, .hs-whiteflash, .hs-pop, .hs-ring, .hs-spark, .hs-ball-in { animation: none !important; }
   .hs-keeper, .hs-ball.is-fly { transition: none; }

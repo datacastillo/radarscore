@@ -30,7 +30,6 @@ function PenaltyGame() {
   const [streak, setStreak] = useState(0);
   const [best, setBest] = useState(0);
   const [played, setPlayed] = useState(false);
-  const [kickTime, setKickTime] = useState('');
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   useEffect(() => {
@@ -51,7 +50,6 @@ function PenaltyGame() {
     setKeeper(k);
     setPhase('flying');
     setPlayed(true);
-    setKickTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
     try {
       navigator.vibrate?.(15);
     } catch {
@@ -251,6 +249,17 @@ function PenaltyGame() {
           <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[34%] h-[34%] bg-slate-800 [clip-path:polygon(50%_0,100%_38%,82%_100%,18%_100%,0_38%)]" />
         </div>
 
+        {/* Sello: el tiro queda sellado */}
+        {result && shot && (
+          <span
+            aria-hidden="true"
+            className="hs-minstamp absolute pointer-events-none rounded-md border-2 border-[#e0452b] bg-[#f5f0e2] px-2 py-0.5 text-[10px] sm:text-xs font-black tracking-[0.2em] text-[#e0452b]"
+            style={{ left: `${zoneX(shot.c)}%`, top: `${zoneY(shot.r) + 11}%` }}
+          >
+            SELLADO
+          </span>
+        )}
+
         {/* Destellos al marcar */}
         {goal && shot && (
           <>
@@ -290,9 +299,6 @@ function PenaltyGame() {
               style={{ textShadow: goal ? '0 0 30px rgba(16,229,138,0.9), 0 4px 0 #047857' : '0 0 24px rgba(251,191,36,0.7), 0 4px 0 #92400e' }}
             >
               {goal ? '¡Goool!' : '¡Atajó!'}
-            </span>
-            <span className="mt-2 rounded-full bg-black/60 backdrop-blur border border-white/15 px-3 py-1 text-[10px] sm:text-xs font-bold text-slate-100">
-              Tiro sellado a las {kickTime}: ya no se puede cambiar. Igual que tus picks.
             </span>
             {goal && streak >= 2 && (
               <span className="mt-1.5 text-xs sm:text-sm font-black text-emerald-200 flex items-center gap-1">
