@@ -490,7 +490,7 @@ export default function ComunidadPage() {
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-base sm:text-lg font-black text-white tracking-tight">Comunidad & Radar IA</h1>
+                <h1 className="text-base sm:text-lg font-black text-white tracking-tight whitespace-nowrap">Comunidad<span className="hidden sm:inline"> & Radar IA</span></h1>
                 <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[9px] font-mono font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
                   <Bot className="w-3 h-3" /> IA
                 </span>
@@ -518,8 +518,8 @@ export default function ComunidadPage() {
         {/* ⚽ SHOWCASE TICKER DINÁMICO */}
         <div className="bg-[#0c0f17] border border-slate-800/90 rounded-2xl p-3 space-y-2.5 shadow-lg relative overflow-hidden">
           
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
@@ -530,7 +530,7 @@ export default function ComunidadPage() {
             </div>
             
             {/* Filtro compacto de ligas */}
-            <div className="flex items-center gap-1 text-[10px] font-medium overflow-x-auto custom-scrollbar">
+            <div className="flex items-center gap-1 text-[10px] font-medium overflow-x-auto custom-scrollbar min-w-0">
               {['TODAS', 'PREMIER', 'LALIGA', 'CHAMPIONS'].map(leagueKey => (
                 <button
                   key={leagueKey}
@@ -762,19 +762,19 @@ export default function ComunidadPage() {
                 className={`bg-[#0c0f17] border-l-4 ${statusBorderColor} border-y border-r border-slate-800/90 hover:border-slate-700 transition-all rounded-2xl p-4 space-y-3 shadow-md`}
               >
                 {/* Header Tipster */}
-                <div className="flex items-center justify-between text-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
                   <Link
                     href={`/perfil/${ticket.profiles?.username || 'user'}`}
-                    className="flex items-center gap-2.5 hover:opacity-80 transition"
+                    className="flex items-center gap-2.5 hover:opacity-80 transition min-w-0"
                   >
                     <img
                       src={ticket.profiles?.avatar_url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'}
                       alt="Avatar"
                       className="w-8 h-8 rounded-full object-cover border border-slate-700"
                     />
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-bold text-slate-200">@{ticket.profiles?.username || 'user'}</span>
+                        <span className="font-bold text-slate-200 truncate">@{ticket.profiles?.username || 'user'}</span>
                         {ticket.profiles?.is_verified && (
                           <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 fill-emerald-400/20" />
                         )}
@@ -785,7 +785,7 @@ export default function ComunidadPage() {
                     </div>
                   </Link>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {isDreamer && (
                       <span className="text-[9px] font-extrabold text-amber-300 bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 rounded-full flex items-center gap-0.5">
                         <Rocket className="w-2.5 h-2.5" /> SOÑADOR
@@ -866,11 +866,11 @@ export default function ComunidadPage() {
                 </div>
 
                 {/* Reacciones */}
-                <div className="flex items-center justify-between pt-1 border-t border-slate-800/60 text-xs">
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-800/60 text-xs">
                   <div className="flex items-center gap-1.5">
                     <button
                       onClick={() => handleReaction(ticket.id, 'FIRE')}
-                      className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer active:scale-95 ${
+                      className={`flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer active:scale-95 ${
                         ticket.user_reacted
                           ? 'bg-orange-500/15 text-orange-400 border-orange-500/30'
                           : 'bg-[#06080e] text-slate-400 border-slate-800 hover:text-white'
@@ -882,7 +882,7 @@ export default function ComunidadPage() {
 
                     <button
                       onClick={() => handleReaction(ticket.id, 'ROCKET')}
-                      className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer active:scale-95 ${
+                      className={`flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer active:scale-95 ${
                         ticket.user_rocket
                           ? 'bg-purple-500/15 text-purple-300 border-purple-500/30'
                           : 'bg-[#06080e] text-slate-400 border-slate-800 hover:text-white'
@@ -894,7 +894,7 @@ export default function ComunidadPage() {
 
                     <button
                       onClick={() => handleReaction(ticket.id, 'FADE')}
-                      className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer active:scale-95 ${
+                      className={`flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer active:scale-95 ${
                         ticket.user_fade
                           ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
                           : 'bg-[#06080e] text-slate-400 border-slate-800 hover:text-white'
@@ -906,7 +906,7 @@ export default function ComunidadPage() {
 
                     <button
                       onClick={() => toggleComments(ticket.id)}
-                      className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer active:scale-95 ${
+                      className={`flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer active:scale-95 ${
                         expandedTicketId === ticket.id
                           ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
                           : 'bg-[#06080e] text-slate-400 border-slate-800 hover:text-white'
@@ -933,17 +933,18 @@ export default function ComunidadPage() {
                   )}
                   <button
                     onClick={() => handleCopy(ticket)}
+                    aria-label="Compartir pick"
                     className="bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white font-bold px-3 py-1.5 rounded-lg text-xs transition flex items-center gap-1.5 cursor-pointer active:scale-95"
                   >
                     {copiedId === ticket.id ? (
                       <>
                         <Check className="w-3.5 h-3.5 text-emerald-400" />
-                        <span>¡Copiado!</span>
+                        <span className="hidden sm:inline">¡Copiado!</span>
                       </>
                     ) : (
                       <>
                         <Share2 className="w-3.5 h-3.5" />
-                        <span>Compartir</span>
+                        <span className="hidden sm:inline">Compartir</span>
                       </>
                     )}
                   </button>
