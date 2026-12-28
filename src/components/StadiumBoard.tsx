@@ -1,367 +1,352 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { supabase } from '@/lib/supabase';
-import { Match } from '@/data/mockMatches';
-import { Zap, Activity, Lock, RotateCcw } from 'lucide-react';
+import { Zap, Activity, Lock, Flame, Trophy } from 'lucide-react';
 
-// Portada "noche de estadio": reflectores que se encienden, césped en
-// perspectiva, un boleto de prueba que el visitante puede SELLAR con sello
-// animado, y una cinta con los últimos picks reales de la comunidad.
-// El boleto de prueba no guarda nada y lo dice; la cinta solo muestra datos
-// reales de la base de datos.
+// Portada "noche de estadio" con un minijuego de penales.
+// El visitante toca una esquina de la portería para patear; el portero se
+// lanza a una esquina al azar. Es un juego: no guarda nada ni afecta el
+// ranking, y la portada lo dice con claridad en el texto del juego.
 
-const NOISE = new Set(['FC', 'CF', 'AFC', 'CD', 'SC', 'AC', 'AS', 'SD', 'UD', 'RC', 'SL', 'CA']);
+const GOAL = { left: 17, top: 13, width: 66, height: 38 };
+const zoneX = (c: number) => GOAL.left + (GOAL.width * (c + 0.5)) / 3;
+const zoneY = (r: number) => GOAL.top + (GOAL.height * (r + 0.5)) / 2;
 
-function shortTeam(name: string, max = 12): string {
-  const clean = name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^A-Za-z0-9 ]/g, ' ')
-    .split(/\s+/)
-    .filter((w) => w && !NOISE.has(w.toUpperCase()))
-    .join(' ');
-  return (clean || name).slice(0, max).trim();
-}
+const ZONE_NAMES = [
+  ['arriba a la izquierda', 'arriba al centro', 'arriba a la derecha'],
+  ['abajo a la izquierda', 'abajo al centro', 'abajo a la derecha'],
+];
 
-function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
+type Phase = 'idle' | 'flying' | 'result';
+type Cell = { r: number; c: number };
+
+const BEST_KEY = 'radarscore_penal_record';
+
+function PenaltyGame() {
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [shot, setShot] = useState<Cell | null>(null);
+  const [keeper, setKeeper] = useState<Cell | null>(null);
+  const [result, setResult] = useState<'goal' | 'save' | null>(null);
+  const [streak, setStreak] = useState(0);
+  const [best, setBest] = useState(0);
+  const [played, setPlayed] = useState(false);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+
   useEffect(() => {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    setReduced(mq.matches);
-    const on = () => setReduced(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
-  return reduced;
-}
-
-type Choice = 'home' | 'draw' | 'away';
-
-function SealDemo({
-  pool,
-  onPublish,
-}: {
-  pool: Match[];
-  onPublish: () => void;
-}) {
-  const [idx, setIdx] = useState(0);
-  const [choice, setChoice] = useState<Choice | null>(null);
-  const [sealedAt, setSealedAt] = useState<string | null>(null);
-  const [burst, setBurst] = useState(0);
-  const ticketRef = useRef<HTMLDivElement>(null);
-
-  const m = pool[idx % Math.max(pool.length, 1)];
-
-  const reset = (next: boolean) => {
-    setChoice(null);
-    setSealedAt(null);
-    if (next) setIdx((i) => i + 1);
-  };
-
-  if (!m) {
-    return (
-      <div className="relative rounded-3xl border border-white/10 bg-[#0a0f1c]/85 backdrop-blur p-8 text-center space-y-3 max-w-md ml-auto w-full">
-        <p className="text-lg font-black text-white">Sé el primero en sellar un pick</p>
-        <p className="text-sm text-slate-400">Cuando haya partidos disponibles podrás elegir uno aquí.</p>
-        <button
-          onClick={onPublish}
-          className="bg-emerald-500 hover:bg-emerald-400 text-black font-black px-5 py-3 rounded-xl text-sm cursor-pointer"
-        >
-          Publicar un pick
-        </button>
-      </div>
-    );
-  }
-
-  const p = m.probs ?? m.probabilities;
-  const hasProbs = !!p && Math.round(p.home + p.draw + p.away) >= 98 && m.hasRealStats !== false;
-  const homeN = shortTeam(m.homeTeam.name, 16);
-  const awayN = shortTeam(m.awayTeam.name, 16);
-  const label: Record<Choice, string> = {
-    home: `Gana ${homeN}`,
-    draw: 'Empate',
-    away: `Gana ${awayN}`,
-  };
-  const when = m.kickoff
-    ? new Date(m.kickoff).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })
-    : m.time;
-  const sealed = sealedAt !== null;
-
-  const seal = () => {
-    if (!choice || sealed) return;
-    setSealedAt(
-      new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-    );
-    setBurst((b) => b + 1);
     try {
-      navigator.vibrate?.(30);
+      const v = Number(localStorage.getItem(BEST_KEY) || 0);
+      if (Number.isFinite(v)) setBest(v);
+    } catch {
+      /* sin almacenamiento: el récord solo vive en esta visita */
+    }
+    const pending = timers.current;
+    return () => pending.forEach(clearTimeout);
+  }, []);
+
+  const kick = (r: number, c: number) => {
+    if (phase !== 'idle') return;
+    const k: Cell = { r: Math.random() < 0.5 ? 0 : 1, c: Math.floor(Math.random() * 3) };
+    setShot({ r, c });
+    setKeeper(k);
+    setPhase('flying');
+    setPlayed(true);
+    try {
+      navigator.vibrate?.(15);
     } catch {
       /* sin vibración */
     }
+
+    // El portero se vuelve un poco más listo con la racha.
+    const help = Math.min(0.3, streak * 0.05);
+    timers.current.push(
+      setTimeout(() => {
+        const saved = k.c === c && (k.r === r || Math.random() < 0.4 + help);
+        setResult(saved ? 'save' : 'goal');
+        setPhase('result');
+        if (saved) {
+          setStreak(0);
+        } else {
+          setStreak((s) => {
+            const n = s + 1;
+            setBest((b) => {
+              if (n > b) {
+                try {
+                  localStorage.setItem(BEST_KEY, String(n));
+                } catch {
+                  /* sin almacenamiento */
+                }
+                return n;
+              }
+              return b;
+            });
+            return n;
+          });
+        }
+      }, 560),
+      setTimeout(() => {
+        setPhase('idle');
+        setShot(null);
+        setKeeper(null);
+        setResult(null);
+      }, 2100)
+    );
   };
 
-  const options: { key: Choice; sym: string; name: string; prob?: number }[] = [
-    { key: 'home', sym: '1', name: 'Local', prob: p?.home },
-    { key: 'draw', sym: 'X', name: 'Empate', prob: p?.draw },
-    { key: 'away', sym: '2', name: 'Visita', prob: p?.away },
-  ];
+  const flying = phase !== 'idle';
+  const ball: CSSProperties =
+    flying && shot
+      ? { left: `${zoneX(shot.c)}%`, top: `${zoneY(shot.r)}%`, width: '4.4%' }
+      : { left: '50%', top: '87%', width: '11%' };
+  const kp: CSSProperties =
+    flying && keeper
+      ? {
+          left: `${zoneX(keeper.c)}%`,
+          top: keeper.r === 0 ? '30%' : '40%',
+          transform: `translate(-50%, -50%) rotate(${(keeper.c - 1) * 52}deg) scale(${keeper.c === 1 ? 1.15 : 1})`,
+        }
+      : { left: '50%', top: '40%', transform: 'translate(-50%, -50%) rotate(0deg) scale(1)' };
+
+  const goal = result === 'goal';
+  const stands = Array.from({ length: 30 }, (_, i) => ({
+    x: (i * 37 + 11) % 97,
+    y: (i * 17) % 9,
+    d: (i * 0.37) % 3,
+  }));
 
   return (
-    <div className="relative w-full max-w-[400px] mx-auto lg:ml-auto lg:mr-0 hs-float">
-      {/* Boleto */}
+    <div className="relative w-full">
       <div
-        ref={ticketRef}
-        key={burst}
-        className={`relative text-[#16130c] rounded-[22px] shadow-[0_40px_90px_-20px_rgba(0,0,0,0.9),0_0_60px_-10px_rgba(16,229,138,0.35)] ${
-          sealed ? 'hs-thump' : ''
+        className={`relative aspect-[5/4] sm:aspect-[4/3] w-full rounded-[28px] overflow-hidden border border-white/15 select-none ${
+          goal ? 'hs-shake' : ''
         }`}
-        style={{ background: '#f5f0e2' }}
+        style={{
+          background: 'linear-gradient(to bottom, #03050a 0%, #06100d 14%, #0b3d24 30%, #0e6a3b 52%, #0a5a33 100%)',
+          boxShadow: '0 40px 100px -30px rgba(16,229,138,0.45), inset 0 0 0 1px rgba(255,255,255,0.04)',
+        }}
       >
-        {/* Cabecera */}
-        <div className="flex items-center justify-between gap-2 px-5 pt-4 pb-3">
-          <span className="text-[10px] font-black tracking-[0.18em] text-[#16130c]/60">RADARSCORE · BOLETO DE PRUEBA</span>
-          <span className="text-[10px] font-bold text-[#16130c]/60 shrink-0">{when}</span>
+        {/* Gradas con flashes de cámaras */}
+        <div aria-hidden="true" className="absolute inset-x-0 top-0 h-[13%]">
+          {stands.map((s, i) => (
+            <span
+              key={i}
+              className="hs-flash-dot absolute w-[3px] h-[3px] rounded-full bg-white"
+              style={{ left: `${s.x}%`, top: `${s.y * 9 + 4}%`, animationDelay: `${s.d}s` }}
+            />
+          ))}
         </div>
 
-        {/* Equipos */}
-        <div className="px-5 pb-3">
-          <p className="text-[11px] font-bold text-[#16130c]/55 mb-2.5 truncate">{m.league}</p>
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-            <div className="flex flex-col items-center gap-1.5 text-center min-w-0">
-              {m.homeTeam.logo ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={m.homeTeam.logo} alt="" className="w-11 h-11 object-contain" />
-              ) : (
-                <div className="w-11 h-11 rounded-full bg-[#16130c]/10" />
-              )}
-              <span className="text-[13px] font-black leading-tight line-clamp-2">{homeN}</span>
-            </div>
-            <span className="text-xs font-black text-[#16130c]/40">VS</span>
-            <div className="flex flex-col items-center gap-1.5 text-center min-w-0">
-              {m.awayTeam.logo ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={m.awayTeam.logo} alt="" className="w-11 h-11 object-contain" />
-              ) : (
-                <div className="w-11 h-11 rounded-full bg-[#16130c]/10" />
-              )}
-              <span className="text-[13px] font-black leading-tight line-clamp-2">{awayN}</span>
-            </div>
+        {/* Valla publicitaria */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 flex items-center overflow-hidden bg-[#0b1326] border-y border-white/10"
+          style={{ top: '13%', height: '5%' }}
+        >
+          <div className="hs-board flex w-max whitespace-nowrap text-[9px] sm:text-[11px] font-black tracking-[0.25em] text-emerald-300/80">
+            {Array.from({ length: 10 }).map((_, i) => (
+              <span key={i} className="px-4">
+                RADARSCORE · SELLA TU PICK · NADIE LO EDITA ·
+              </span>
+            ))}
           </div>
         </div>
 
-        {/* Opciones 1 X 2 */}
-        <div className="px-5 pb-4">
-          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Tu pick">
-            {options.map((o) => {
-              const on = choice === o.key;
-              return (
-                <button
-                  key={o.key}
-                  role="radio"
-                  aria-checked={on}
-                  disabled={sealed}
-                  onClick={() => setChoice(o.key)}
-                  className={`rounded-xl py-2.5 flex flex-col items-center transition active:scale-95 cursor-pointer disabled:cursor-default border-2 ${
-                    on
-                      ? 'bg-[#16130c] text-amber-300 border-[#16130c] scale-[1.03]'
-                      : 'bg-white/60 text-[#16130c] border-[#16130c]/15 hover:border-[#16130c]/50'
-                  }`}
-                >
-                  <span className="text-xl font-black leading-none">{o.sym}</span>
-                  <span className={`text-[10px] font-bold mt-1 ${on ? 'text-amber-200/80' : 'text-[#16130c]/55'}`}>
-                    {hasProbs && typeof o.prob === 'number' ? `${Math.round(o.prob)}% modelo` : o.name}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        {/* Césped con franjas y líneas */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0"
+          style={{
+            top: '51%',
+            bottom: 0,
+            background: 'repeating-linear-gradient(0deg, #0e7a44 0 9%, #0a6a3a 9% 18%)',
+            opacity: 0.75,
+          }}
+        />
+        <svg
+          aria-hidden="true"
+          className="absolute inset-x-0 w-full"
+          style={{ top: '51%', height: '49%' }}
+          viewBox="0 0 100 49"
+          preserveAspectRatio="none"
+          fill="none"
+          stroke="rgba(255,255,255,0.6)"
+          strokeWidth="0.5"
+        >
+          <line x1="0" y1="0" x2="100" y2="0" />
+          <polygon points="33,0 67,0 86,34 14,34" />
+          <polygon points="41,0 59,0 64,11 36,11" />
+          <path d="M 35 34 Q 50 44 65 34" />
+        </svg>
+        <span aria-hidden="true" className="absolute w-[1.4%] h-[1.4%] rounded-full bg-white/80" style={{ left: '50%', top: '80%', transform: 'translate(-50%,-50%)' }} />
 
-        {/* Perforación */}
-        <div className="relative h-5">
-          <span className="absolute -left-2.5 top-0 w-5 h-5 rounded-full bg-[#06080f]" />
-          <span className="absolute -right-2.5 top-0 w-5 h-5 rounded-full bg-[#06080f]" />
-          <div className="absolute inset-x-4 top-[10px] border-t-2 border-dashed border-[#16130c]/25" />
-        </div>
-
-        {/* Pie */}
-        <div className="px-5 pt-3 pb-5 space-y-3">
-          {!sealed ? (
-            <>
-              <button
-                onClick={seal}
-                disabled={!choice}
-                className="w-full rounded-xl py-3.5 font-black text-sm tracking-wide transition active:scale-[0.97] cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 bg-[#e0452b] hover:bg-[#ee5136] text-white shadow-[0_6px_0_0_#9c2b18] active:shadow-[0_2px_0_0_#9c2b18] active:translate-y-1"
-              >
-                {choice ? `Sellar: ${label[choice]}` : 'Elige 1, X o 2 para sellar'}
-              </button>
-              <p className="text-[10px] text-center text-[#16130c]/50">
-                Boleto de prueba: no se guarda ni cuenta en el ranking.
-              </p>
-            </>
-          ) : (
-            <div className="space-y-2.5 hs-rise">
-              <p className="text-center text-xs font-bold text-[#16130c]/70">
-                Sellado a las <span className="font-black text-[#16130c]">{sealedAt}</span>. Ya no se puede editar.
-              </p>
-              <button
-                onClick={onPublish}
-                className="w-full rounded-xl py-3.5 font-black text-sm bg-emerald-500 hover:bg-emerald-400 text-black flex items-center justify-center gap-2 cursor-pointer active:scale-[0.97] transition"
-              >
-                <Zap className="w-4 h-4 fill-black" /> Publicar de verdad
-              </button>
-              <button
-                onClick={() => reset(true)}
-                className="w-full text-[11px] font-bold text-[#16130c]/60 hover:text-[#16130c] flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <RotateCcw className="w-3 h-3" /> Probar con otro partido
-              </button>
-            </div>
-          )}
-
-          {/* Código de barras decorativo */}
+        {/* Portería: red + zonas */}
+        <div
+          className="absolute"
+          style={{ left: `${GOAL.left}%`, top: `${GOAL.top}%`, width: `${GOAL.width}%`, height: `${GOAL.height}%` }}
+        >
           <div
             aria-hidden="true"
-            className="h-6 opacity-70"
+            className={`absolute inset-0 border-[4px] sm:border-[6px] border-b-0 border-slate-100 rounded-t-md shadow-[0_0_30px_rgba(255,255,255,0.25)] ${
+              goal ? 'hs-net' : ''
+            }`}
             style={{
+              backgroundColor: 'rgba(255,255,255,0.05)',
               backgroundImage:
-                'repeating-linear-gradient(90deg,#16130c 0 2px,transparent 2px 4px,#16130c 4px 5px,transparent 5px 8px,#16130c 8px 11px,transparent 11px 13px)',
+                'repeating-linear-gradient(45deg, rgba(255,255,255,0.22) 0 1px, transparent 1px 10px), repeating-linear-gradient(-45deg, rgba(255,255,255,0.22) 0 1px, transparent 1px 10px)',
             }}
           />
+          <div className="absolute inset-0 grid grid-cols-3 grid-rows-2">
+            {[0, 1].map((r) =>
+              [0, 1, 2].map((c) => (
+                <button
+                  key={`${r}-${c}`}
+                  onClick={() => kick(r, c)}
+                  disabled={phase !== 'idle'}
+                  aria-label={`Patear ${ZONE_NAMES[r][c]}`}
+                  className={`group relative cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 rounded-sm disabled:cursor-default ${
+                    !played ? 'hs-zone-hint' : ''
+                  }`}
+                >
+                  <span className="absolute inset-[6%] rounded-lg border-2 border-emerald-300/0 bg-emerald-300/0 group-hover:border-emerald-300/80 group-hover:bg-emerald-300/15 group-focus-visible:border-emerald-300/80 transition" />
+                  <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-emerald-300/0 group-hover:bg-emerald-300 transition" />
+                </button>
+              ))
+            )}
+          </div>
         </div>
 
-        {/* Sello */}
-        {sealed && choice && (
+        {/* Portero */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 100 130"
+          className="hs-keeper absolute pointer-events-none"
+          style={{ width: '14%', ...kp }}
+        >
+          <line x1="35" y1="92" x2="30" y2="125" stroke="#0f172a" strokeWidth="11" strokeLinecap="round" />
+          <line x1="65" y1="92" x2="70" y2="125" stroke="#0f172a" strokeWidth="11" strokeLinecap="round" />
+          <rect x="27" y="36" width="46" height="60" rx="12" fill="#f59e0b" />
+          <rect x="27" y="82" width="46" height="18" rx="6" fill="#0f172a" />
+          <line x1="30" y1="44" x2="6" y2="22" stroke="#f59e0b" strokeWidth="11" strokeLinecap="round" />
+          <line x1="70" y1="44" x2="94" y2="22" stroke="#f59e0b" strokeWidth="11" strokeLinecap="round" />
+          <circle cx="5" cy="19" r="8" fill="#f8fafc" />
+          <circle cx="95" cy="19" r="8" fill="#f8fafc" />
+          <circle cx="50" cy="20" r="13" fill="#f2c9a0" />
+          <path d="M37 18 Q50 4 63 18 Q50 12 37 18Z" fill="#1e293b" />
+        </svg>
+
+        {/* Balón */}
+        <div
+          key={phase === 'idle' ? 'idle' : 'fly'}
+          aria-hidden="true"
+          className={`hs-ball absolute aspect-square rounded-full pointer-events-none ${flying ? 'is-fly' : 'hs-ball-in'}`}
+          style={{
+            ...ball,
+            transform: 'translate(-50%, -50%)',
+            background:
+              'radial-gradient(circle at 34% 30%, #ffffff 0 38%, #e5e7eb 62%, #9ca3af 100%)',
+            boxShadow: '0 6px 14px rgba(0,0,0,0.55)',
+          }}
+        >
+          <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[34%] h-[34%] bg-slate-800 [clip-path:polygon(50%_0,100%_38%,82%_100%,18%_100%,0_38%)]" />
+        </div>
+
+        {/* Destellos al marcar */}
+        {goal && shot && (
           <>
-            <div className="hs-stamp absolute left-1/2 top-[46%] pointer-events-none select-none">
-              <div className="border-[5px] border-double border-[#e0452b] text-[#e0452b] rounded-xl px-5 py-2 text-center bg-[#f5f0e2]/10 backdrop-blur-[1px]">
-                <p className="text-4xl font-black tracking-[0.12em] leading-none">SELLADO</p>
-                <p className="text-[11px] font-black tracking-widest mt-1 truncate max-w-[220px]">{label[choice]}</p>
-              </div>
-            </div>
-            {/* Onda y destellos */}
-            <span className="hs-ring absolute left-1/2 top-[46%] w-24 h-24 rounded-full border-2 border-[#e0452b]/70 pointer-events-none" />
-            {Array.from({ length: 14 }).map((_, i) => {
-              const ang = (i / 14) * Math.PI * 2;
+            <span
+              className="hs-ring absolute w-16 h-16 rounded-full border-2 border-emerald-300 pointer-events-none"
+              style={{ left: `${zoneX(shot.c)}%`, top: `${zoneY(shot.r)}%` }}
+            />
+            {Array.from({ length: 22 }).map((_, i) => {
+              const a = (i / 22) * Math.PI * 2;
               return (
                 <span
                   key={i}
-                  className="hs-spark absolute left-1/2 top-[46%] w-1.5 h-1.5 rounded-full pointer-events-none"
+                  className="hs-spark absolute w-1.5 h-1.5 rounded-full pointer-events-none"
                   style={
                     {
-                      background: i % 2 ? '#fbbf24' : '#10e58a',
-                      '--dx': `${Math.cos(ang) * (90 + (i % 3) * 30)}px`,
-                      '--dy': `${Math.sin(ang) * (70 + (i % 4) * 22)}px`,
+                      left: `${zoneX(shot.c)}%`,
+                      top: `${zoneY(shot.r)}%`,
+                      background: ['#10e58a', '#fbbf24', '#ffffff'][i % 3],
+                      '--dx': `${Math.cos(a) * (70 + (i % 4) * 28)}px`,
+                      '--dy': `${Math.sin(a) * (55 + (i % 3) * 26)}px`,
                     } as CSSProperties
                   }
                 />
               );
             })}
+            <div className="hs-whiteflash absolute inset-0 bg-white pointer-events-none" />
           </>
         )}
-      </div>
-    </div>
-  );
-}
 
-interface TickerTicket {
-  id: string;
-  match_title: string | null;
-  selection: string | null;
-  odds: number | null;
-  image_url: string | null;
-  profiles: { username: string | null } | { username: string | null }[] | null;
-}
+        {/* Resultado */}
+        {result && (
+          <div className="absolute inset-x-0 top-[24%] flex flex-col items-center pointer-events-none hs-pop" aria-hidden="true">
+            <span
+              className={`font-black italic uppercase tracking-tight leading-none text-4xl sm:text-6xl ${
+                goal ? 'text-white' : 'text-amber-300'
+              }`}
+              style={{ textShadow: goal ? '0 0 30px rgba(16,229,138,0.9), 0 4px 0 #047857' : '0 0 24px rgba(251,191,36,0.7), 0 4px 0 #92400e' }}
+            >
+              {goal ? '¡Goool!' : '¡Atajó!'}
+            </span>
+            {goal && streak >= 2 && (
+              <span className="mt-1.5 text-xs sm:text-sm font-black text-emerald-200 flex items-center gap-1">
+                <Flame className="w-4 h-4 text-amber-400" /> Racha de {streak}
+              </span>
+            )}
+          </div>
+        )}
+        <p className="sr-only" aria-live="polite">
+          {result ? (goal ? `Gol. Racha de ${streak}.` : 'El portero la atajó.') : ''}
+        </p>
 
-function PickTicker() {
-  const [rows, setRows] = useState<TickerTicket[]>([]);
+        {/* Indicación inicial */}
+        {phase === 'idle' && !played && (
+          <div className="absolute left-1/2 top-[57%] -translate-x-1/2 pointer-events-none">
+            <span className="inline-block rounded-full bg-black/55 backdrop-blur px-3.5 py-1.5 text-[11px] sm:text-xs font-bold text-white border border-white/15">
+              Toca una esquina para patear
+            </span>
+          </div>
+        )}
 
-  useEffect(() => {
-    let alive = true;
-    const load = async () => {
-      const { data } = await supabase
-        .from('tickets')
-        .select('id, match_title, selection, odds, image_url, profiles(username)')
-        .order('created_at', { ascending: false })
-        .limit(10);
-      if (alive && data) setRows(data as unknown as TickerTicket[]);
-    };
-    load();
-    const poll = setInterval(() => {
-      if (!document.hidden) load();
-    }, 60000);
-    return () => {
-      alive = false;
-      clearInterval(poll);
-    };
-  }, []);
-
-  if (rows.length === 0) return null;
-
-  const chip = (t: TickerTicket, k: string) => {
-    const parts = (t.match_title || '').split(/\s+vs\.?\s+/i);
-    const label = parts.length === 2 ? `${shortTeam(parts[0], 14)} - ${shortTeam(parts[1], 14)}` : shortTeam(t.match_title || 'Partido', 28);
-    const prof = Array.isArray(t.profiles) ? t.profiles[0] : t.profiles;
-    const sel = t.selection && t.selection !== 'Ver Ticket' ? t.selection : null;
-    return (
-      <span
-        key={k}
-        className="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-white/[0.05] pl-3 pr-3.5 py-1.5 text-xs whitespace-nowrap"
-      >
-        <span className="font-black text-white">{label}</span>
-        {sel && <span className="text-amber-200 font-bold max-w-[140px] truncate">{sel}</span>}
-        {t.odds && t.odds > 1 && <span className="font-black text-amber-300">@{t.odds}</span>}
-        {t.image_url && <span className="text-[10px] font-bold text-sky-300">con captura</span>}
-        <span className="text-slate-500">@{prof?.username || 'tipster'}</span>
-      </span>
-    );
-  };
-
-  return (
-    <div className="relative border-y border-white/10 bg-black/45 backdrop-blur-md">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-4 py-2.5">
-        <span className="shrink-0 flex items-center gap-2 text-[11px] font-black text-white">
-          <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-70" />
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500" />
-          </span>
-          Recién sellados
-        </span>
-        <div className="relative overflow-hidden flex-1 hs-ticker-mask">
-          <div className={rows.length >= 3 ? 'hs-ticker flex w-max gap-3' : 'flex gap-3 overflow-x-auto'}>
-            {rows.map((t) => chip(t, t.id))}
-            {rows.length >= 3 && rows.map((t) => chip(t, `${t.id}-b`))}
+        {/* Marcadores */}
+        <div className="absolute left-3 bottom-3 flex items-center gap-2 rounded-xl bg-black/55 backdrop-blur px-3 py-2 border border-white/10">
+          <Flame className={`w-5 h-5 ${streak > 0 ? 'text-amber-400' : 'text-slate-500'}`} />
+          <div className="leading-none">
+            <p className="text-[9px] font-bold text-slate-400">RACHA</p>
+            <p className="text-xl font-black text-white tabular-nums">{streak}</p>
+          </div>
+        </div>
+        <div className="absolute right-3 bottom-3 flex items-center gap-2 rounded-xl bg-black/55 backdrop-blur px-3 py-2 border border-white/10">
+          <Trophy className="w-5 h-5 text-emerald-300" />
+          <div className="leading-none">
+            <p className="text-[9px] font-bold text-slate-400">TU RÉCORD</p>
+            <p className="text-xl font-black text-white tabular-nums">{best}</p>
           </div>
         </div>
       </div>
+      <p className="mt-2.5 text-center text-[11px] text-slate-500">
+        Es solo un juego: no se guarda ni cuenta en el ranking.
+      </p>
     </div>
   );
 }
 
 export default function StadiumHero({
-  pool,
-  totalPicks,
-  totalTipsters,
   loggedIn,
   onPublish,
   onMatches,
 }: {
-  pool: Match[];
-  totalPicks: number | null;
-  totalTipsters: number | null;
   loggedIn: boolean;
   onPublish: () => void;
   onMatches: () => void;
 }) {
-  const reduced = useReducedMotion();
-
   return (
     <section className="relative overflow-hidden bg-[#04060c]">
       {/* Reflectores */}
       <div aria-hidden="true" className="absolute inset-0 pointer-events-none">
-        <div className={`hs-beam hs-beam-l ${reduced ? 'hs-beam-on' : ''}`} />
-        <div className={`hs-beam hs-beam-r ${reduced ? 'hs-beam-on' : ''}`} />
+        <div className="hs-beam hs-beam-l" />
+        <div className="hs-beam hs-beam-r" />
         <div className="absolute top-3 left-[3%] flex gap-1.5">
           {[0, 1, 2, 3].map((i) => (
             <span key={i} className="w-2 h-2 rounded-full bg-amber-100 shadow-[0_0_14px_5px_rgba(255,240,190,0.75)]" />
@@ -372,39 +357,19 @@ export default function StadiumHero({
             <span key={i} className="w-2 h-2 rounded-full bg-amber-100 shadow-[0_0_14px_5px_rgba(255,240,190,0.75)]" />
           ))}
         </div>
-
-        {/* Césped en perspectiva */}
-        <div className="absolute inset-x-0 bottom-0 h-[62%] hs-pitch-wrap">
-          <div className="hs-pitch absolute inset-x-[-25%] bottom-[-20%] h-[135%]">
-            <svg
-              className="absolute inset-0 w-full h-full"
-              viewBox="0 0 1200 700"
-              preserveAspectRatio="none"
-              fill="none"
-              stroke="rgba(255,255,255,0.55)"
-              strokeWidth="3"
-            >
-              <rect x="60" y="50" width="1080" height="600" />
-              <line x1="600" y1="50" x2="600" y2="650" />
-              <circle cx="600" cy="350" r="92" />
-              <rect x="60" y="205" width="165" height="290" />
-              <rect x="975" y="205" width="165" height="290" />
-            </svg>
-          </div>
-        </div>
-        <div className="absolute inset-0 bg-gradient-to-b from-[#04060c]/60 via-transparent to-[#04060c]/40" />
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#04060c]" />
       </div>
 
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-14 sm:pt-20 sm:pb-20 grid lg:grid-cols-[1.1fr_0.9fr] gap-12 lg:gap-8 items-center">
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-16 sm:pt-20 sm:pb-24 grid lg:grid-cols-[0.92fr_1.08fr] gap-10 lg:gap-12 items-center">
         <div className="space-y-6 text-left">
-          <h1 className="font-black italic uppercase leading-[0.9] tracking-[-0.035em] text-[2.9rem] sm:text-7xl lg:text-[5.4rem]">
-            <span className="block text-white">Sella tu pick</span>
-            <span className="block text-white">antes del pitazo.</span>
+          <h1 className="font-black italic uppercase leading-[0.9] tracking-[-0.035em] text-[2.9rem] sm:text-7xl lg:text-[5rem]">
+            <span className="block text-white">Patea el penal.</span>
+            <span className="block text-white">Sella tu pick.</span>
             <span className="block text-transparent hs-outline">Nadie lo edita.</span>
           </h1>
 
           <p className="text-base sm:text-lg text-slate-300/90 max-w-lg leading-relaxed">
-            Tu pick queda con hora y cuota, sin poder editarse ni borrarse. Sube la captura de tu boleto y escala en el ranking con resultados verificados.
+            RadarScore es la comunidad de tipsters donde cada pick se sella antes del partido, con su hora y su cuota, y no se puede editar ni borrar. Calienta con un penal y entra al ranking.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-3 pt-1">
@@ -424,28 +389,12 @@ export default function StadiumHero({
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-300/80">
-            <span className="inline-flex items-center gap-1.5">
-              <Lock className="w-3.5 h-3.5 text-cyan-300" /> Sellado antes del partido
-            </span>
-            {totalPicks !== null && totalPicks > 0 && (
-              <span>
-                <b className="text-white">{totalPicks}</b> picks publicados
-              </span>
-            )}
-            {totalTipsters !== null && totalTipsters > 0 && (
-              <span>
-                <b className="text-white">{totalTipsters}</b> tipsters
-              </span>
-            )}
-          </div>
+          <p className="inline-flex items-center gap-1.5 text-xs text-slate-300/80">
+            <Lock className="w-3.5 h-3.5 text-cyan-300" /> Cada pick se sella antes del partido
+          </p>
         </div>
 
-        <SealDemo pool={pool} onPublish={onPublish} />
-      </div>
-
-      <div className="relative z-10">
-        <PickTicker />
+        <PenaltyGame />
       </div>
     </section>
   );

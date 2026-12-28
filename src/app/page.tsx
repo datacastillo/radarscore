@@ -50,7 +50,6 @@ export default function DefinitiveHomePage() {
   const [loadingConsole, setLoadingConsole] = useState(true);
   const [featuredMatch, setFeaturedMatch] = useState<Match | null>(null);
   const [liveMatch, setLiveMatch] = useState<Match | null>(null);
-  const [heroPool, setHeroPool] = useState<Match[]>([]);
   const [topTipsters, setTopTipsters] = useState<TopTipster[]>([]);
   const [totalTipsters, setTotalTipsters] = useState<number | null>(null);
   const [totalPicks, setTotalPicks] = useState<number | null>(null);
@@ -119,14 +118,6 @@ export default function DefinitiveHomePage() {
           )[0];
           setFeaturedMatch(best || null);
 
-          // Partidos para el boleto de prueba de la portada: los más próximos
-          // que aún no empiezan y tienen probabilidades reales.
-          setHeroPool(
-            [...pool]
-              .filter((m) => m.hasRealStats)
-              .sort((x, y) => String(x.kickoff || '').localeCompare(String(y.kickoff || '')))
-              .slice(0, 6)
-          );
 
           const live = matchesResult.find(m => {
             const status = (m.status as string) || '';
@@ -246,9 +237,6 @@ export default function DefinitiveHomePage() {
       <div className="fixed top-1/3 -right-40 w-[500px] h-[500px] bg-cyan-500/10 blur-[160px] rounded-full pointer-events-none -z-10" />
 
       <StadiumHero
-        pool={heroPool}
-        totalPicks={totalPicks}
-        totalTipsters={totalTipsters}
         loggedIn={!!user}
         onPublish={() => (user ? router.push('/comunidad') : setIsAuthOpen(true))}
         onMatches={() => router.push('/partidos')}
