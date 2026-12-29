@@ -40,6 +40,7 @@ interface ProfileData {
   yield_rate: number;
   total_profit: number;
   rol?: string;
+  bio?: string | null;
   created_at?: string;
 }
 
@@ -306,6 +307,9 @@ export default function UserProfilePage() {
                   <p className="text-xs text-slate-400 font-medium mt-1">
                     {profile.full_name || 'Tipster de la Comunidad'}
                   </p>
+                  {profile.bio && (
+                    <p className="text-xs text-slate-300 italic mt-2 max-w-md">{profile.bio}</p>
+                  )}
                 </div>
 
                 {/* Botón Seguir — solo si NO es tu propio perfil */}
@@ -333,6 +337,16 @@ export default function UserProfilePage() {
                       </>
                     )}
                   </button>
+                )}
+
+                {/* Editar perfil — solo en tu propio perfil */}
+                {isOwnProfile && (
+                  <Link
+                    href="/perfil"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition shrink-0"
+                  >
+                    Editar perfil
+                  </Link>
                 )}
               </div>
 
