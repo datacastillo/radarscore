@@ -329,7 +329,8 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
         }
         try {
           const fileName = `${user.id}_${Date.now()}.${fileExt}`;
-          const filePath = `ticket-screenshots/${fileName}`;
+          // Cada usuario sube solo a su propia carpeta (lo exige la política del bucket).
+          const filePath = `${user.id}/${fileName}`;
 
           const { error: uploadError } = await supabase.storage
             .from('ticket-screenshots')
