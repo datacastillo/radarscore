@@ -135,7 +135,7 @@ async function handle(req: Request, method: 'GET' | 'POST') {
   const cutoff = new Date(Date.now() - RESOLVE_AFTER_MS).toISOString();
   const { data: tickets, error: tErr } = await admin
     .from('tickets')
-    .select('id, match_id, match_title, selection, status')
+    .select('id, match_id, match_title, selection, status, created_at')
     .eq('status', 'PENDING')
     .like('match_id', 'fd:%')
     .lte('match_kickoff', cutoff)
@@ -174,7 +174,8 @@ async function handle(req: Request, method: 'GET' | 'POST') {
   }
 
   const resolved: ResolvedItem[] = [];
-  const skipped = { unsupportedSelection: 0, notFinished: 0, noData: 0 };
+  const skipped = { unsupportedSelection: 0, notFinished: 0, noData: 0, afterKickoff: 0 };
+  const flagged: { id: string; match: string; selection: string; createdAt: string; officialStart: string | null }[] = [];
   const unmatched: { id: string; selection: string; home: string; away: string }[] = [];
   const now = new Date().toISOString();
 
@@ -202,6 +203,23 @@ async function handle(req: Request, method: 'GET' | 'POST') {
       if (status === 'POSTPONED' || status === 'CANCELLED') {
         outcome = 'VOID';
       } else if (status === 'FINISHED' && typeof h === 'number' && typeof a === 'number') {
+        // La hora de inicio que escribe el usuario no es confiable: se compara
+        // la fecha de creación del pick con la hora OFICIAL de la API. Si el
+        // pick se creó a partir del inicio (o no se puede comprobar), no se
+        // resuelve solo y queda para revisión manual.
+        const officialStart = typeof m.utcDate === 'string' ? Date.parse(m.utcDate) : NaN;
+        const createdMs = Date.parse(String(t.created_at));
+        if (!Number.isFinite(officialStart) || !Number.isFinite(createdMs) || createdMs >= officialStart) {
+          skipped.afterKickoff += 1;
+          flagged.push({
+            id: String(t.id),
+            match: matchLabel,
+            selection: t.selection,
+            createdAt: String(t.created_at),
+            officialStart: Number.isFinite(officialStart) ? new Date(officialStart).toISOString() : null,
+          });
+          continue;
+        }
         outcome = evaluateSelection(t.selection, home, away, h, a);
         // Respaldo: nombres tal como quedaron en el título del pick.
         if (!outcome && typeof t.match_title === 'string' && t.match_title.includes(' vs ')) {
@@ -255,6 +273,7 @@ async function handle(req: Request, method: 'GET' | 'POST') {
     checked: list.length,
     resolved,
     skipped,
+    flagged,
     unmatched,
     errors,
   });

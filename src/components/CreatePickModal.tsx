@@ -45,6 +45,13 @@ const POPULAR_LEAGUES = [
 const MAX_IMAGE_SIZE_MB = 5;
 const MAX_IMAGE_SIZE_BYTES = MAX_IMAGE_SIZE_MB * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+// La extensión sale del tipo real del archivo, no de su nombre.
+const IMAGE_EXT: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+};
 
 // 🧠 FUNCIÓN DE CONVERSIÓN DE MOMIOS (+ / - / Decimal)
 function parseOddsInput(input: string): { decimal: number; isDreamer: boolean } {
@@ -314,25 +321,32 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
       // SUBIR IMAGEN A SUPABASE STORAGE (SI EXISTE)
       let imageUrl: string | null = null;
       if (imageFile) {
+        const fileExt = IMAGE_EXT[imageFile.type];
+        if (!fileExt) {
+          setFormError('Solo se permiten imágenes JPG, PNG, WEBP o GIF.');
+          setLoading(false);
+          return;
+        }
         try {
-          const fileExt = imageFile.name.split('.').pop();
           const fileName = `${user.id}_${Date.now()}.${fileExt}`;
           const filePath = `ticket-screenshots/${fileName}`;
 
           const { error: uploadError } = await supabase.storage
             .from('ticket-screenshots')
-            .upload(filePath, imageFile);
+            .upload(filePath, imageFile, { contentType: imageFile.type });
 
-          if (!uploadError) {
-            const { data: publicUrlData } = supabase.storage
-              .from('ticket-screenshots')
-              .getPublicUrl(filePath);
-            imageUrl = publicUrlData.publicUrl;
-          } else {
-            imageUrl = imagePreview;
-          }
+          if (uploadError) throw uploadError;
+
+          const { data: publicUrlData } = supabase.storage
+            .from('ticket-screenshots')
+            .getPublicUrl(filePath);
+          imageUrl = publicUrlData.publicUrl;
         } catch {
-          imageUrl = imagePreview;
+          // Si la captura no se sube, el pick NO se publica: nunca se guarda
+          // una imagen incrustada ni un pick "con captura" sin captura real.
+          setFormError('No se pudo subir la captura. Revisa tu conexión e inténtalo de nuevo.');
+          setLoading(false);
+          return;
         }
       }
 
@@ -696,6 +710,7 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
                       <Camera className="w-4 h-4 text-emerald-400" />
                     </span>
                     <span className="text-xs font-bold text-gray-200">Sube la captura de tu boleto</span>
+                    <span className="text-[11px] text-amber-300/80">Tapa tu nombre, saldo e ID de apuesta antes de subirla.</span>
                     <span className="text-[11px] text-gray-500 flex items-center gap-1">
                       <Upload className="w-3 h-3" /> JPG, PNG, WEBP o GIF · máx. {MAX_IMAGE_SIZE_MB}MB
                     </span>

@@ -33,6 +33,8 @@ interface TicketAdmin {
   is_dreamer?: boolean;
   status: string;
   created_at: string;
+  match_id?: string | null;
+  match_kickoff?: string | null;
   profiles?: {
     username: string;
     full_name: string;
@@ -41,6 +43,19 @@ interface TicketAdmin {
 }
 
 const PAGE_SIZE = 20;
+const RESOLVE_AFTER_MS = 100 * 60 * 1000; // mismo margen que el trigger de la base de datos
+
+// La hora de inicio la escribe el usuario: sirve de pista, no de prueba.
+// La resolución automática sí compara contra la hora oficial del partido.
+function kickoffInfo(t: TicketAdmin) {
+  const start = t.match_kickoff ? Date.parse(t.match_kickoff) : NaN;
+  if (!Number.isFinite(start)) return null;
+  return {
+    start,
+    createdAfter: Date.parse(t.created_at) >= start,
+    tooEarly: Date.now() < start + RESOLVE_AFTER_MS,
+  };
+}
 
 export default function AdminPanelPage() {
   const router = useRouter();
@@ -346,7 +361,7 @@ export default function AdminPanelPage() {
             <div className="text-[11px] text-slate-300 space-y-1.5">
               <p className="font-bold text-slate-200">
                 {autoResult.dry ? 'Vista previa (no se cambió nada)' : 'Resuelto'}: {autoResult.resolved.length} de {autoResult.checked} picks revisados.
-                {' '}Sin terminar: {autoResult.skipped.notFinished} · Selección no estándar: {autoResult.skipped.unsupportedSelection} · Sin datos: {autoResult.skipped.noData}
+                {' '}Sin terminar: {autoResult.skipped.notFinished} · Selección no estándar: {autoResult.skipped.unsupportedSelection} · Sin datos: {autoResult.skipped.noData} · Creados tras el inicio: {autoResult.skipped.afterKickoff ?? 0}
               </p>
               {autoResult.resolved.length > 0 && (
                 <ul className="space-y-1">
@@ -366,6 +381,15 @@ export default function AdminPanelPage() {
                   {autoResult.unmatched.map((u: any) => (
                     <li key={u.id} className="bg-[#06080e] border border-amber-500/20 rounded-lg px-3 py-1.5 text-amber-200">
                       Manual: «{u.selection}» no coincide con {u.home} / {u.away}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {autoResult.flagged?.length > 0 && (
+                <ul className="space-y-1">
+                  {autoResult.flagged.map((f: any) => (
+                    <li key={f.id} className="bg-[#06080e] border border-rose-500/30 rounded-lg px-3 py-1.5 text-rose-200">
+                      Revisar a mano: «{f.match}» se publicó cuando el partido ya había empezado.
                     </li>
                   ))}
                 </ul>
@@ -504,10 +528,37 @@ export default function AdminPanelPage() {
                       )}
                     </div>
 
+                    {/* Hora de inicio indicada por el usuario */}
+                    {(() => {
+                      const k = kickoffInfo(ticket);
+                      if (!k) return null;
+                      return (
+                        <div className="space-y-1.5 text-[11px]">
+                          <p className="text-slate-400">
+                            Inicio indicado por el usuario:{' '}
+                            <span className="text-slate-200 font-bold">
+                              {new Date(k.start).toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                            </span>{' '}
+                            (no verificado)
+                          </p>
+                          {k.createdAfter && (
+                            <p className="text-rose-300 bg-rose-500/10 border border-rose-500/25 rounded-lg px-2.5 py-1.5" role="alert">
+                              Se publicó después del inicio indicado. Revísalo antes de resolver.
+                            </p>
+                          )}
+                          {!k.createdAfter && k.tooEarly && (
+                            <p className="text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-2.5 py-1.5">
+                              Aún no pasan 100 minutos del inicio: todavía no se puede dar por ganado o perdido.
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })()}
+
                     {/* Acciones de Verificación / Resolución (ahora piden confirmación) */}
                     <div className="pt-3 flex gap-2 border-t border-slate-800/80 mt-2">
                       <button
-                        disabled={resolvingId === ticket.id}
+                        disabled={resolvingId === ticket.id || !!kickoffInfo(ticket)?.tooEarly}
                         onClick={() => setPendingAction({ ticket, status: 'WIN' })}
                         className="flex-1 bg-emerald-500/20 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 border border-emerald-500/30 py-2.5 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 disabled:opacity-50 shadow-sm"
                       >
@@ -522,7 +573,7 @@ export default function AdminPanelPage() {
                       </button>
 
                       <button
-                        disabled={resolvingId === ticket.id}
+                        disabled={resolvingId === ticket.id || !!kickoffInfo(ticket)?.tooEarly}
                         onClick={() => setPendingAction({ ticket, status: 'LOSS' })}
                         className="flex-1 bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/30 py-2.5 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 disabled:opacity-50"
                       >
