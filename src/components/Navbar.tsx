@@ -47,6 +47,21 @@ function NavbarContent() {
     };
   }, []);
 
+  // Refresca el avatar y el usuario cuando se edita el perfil o se cambia de página,
+  // para que el menú nunca muestre un avatar viejo.
+  useEffect(() => {
+    if (!currentUser) return;
+    const refresh = () => fetchProfile(currentUser.id);
+    window.addEventListener('radarscore:profile-updated', refresh);
+    return () => window.removeEventListener('radarscore:profile-updated', refresh);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser]);
+
+  useEffect(() => {
+    if (currentUser) fetchProfile(currentUser.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
+
   // 2. Abrir modal si la URL contiene ?openAuth=true
   useEffect(() => {
     if (searchParams.get('openAuth') === 'true') {

@@ -179,6 +179,7 @@ export default function MiPerfilPage() {
       } : null);
 
       setIsEditing(false);
+      window.dispatchEvent(new Event('radarscore:profile-updated'));
     } catch (err: any) {
       // El username tiene una restricción UNIQUE en la base de datos —
       // si alguien ya lo tomó, este mensaje lo refleja.
