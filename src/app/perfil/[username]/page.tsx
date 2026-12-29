@@ -110,6 +110,7 @@ export default function UserProfilePage() {
         .from('tickets')
         .select('*')
         .eq('user_id', profileData.id)
+        .eq('review_status', 'approved')
         .order('created_at', { ascending: false });
 
       if (ticketsError) throw ticketsError;

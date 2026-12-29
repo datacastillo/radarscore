@@ -217,6 +217,7 @@ export default function ComunidadPage() {
           reactions ( user_id, type ),
           comments ( id )
         `)
+        .eq('review_status', 'approved')
         .order('created_at', { ascending: false });
 
       if (error) throw error;

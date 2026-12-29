@@ -69,6 +69,13 @@ export default function AdminPanelPage() {
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
 
+  // Pestañas: picks por revisar (aún no publicados) y picks aprobados por resolver
+  const [tab, setTab] = useState<'review' | 'resolve'>('review');
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<TicketAdmin | null>(null);
+  const [rejectNote, setRejectNote] = useState('');
+  const [reviewError, setReviewError] = useState<string | null>(null);
+
   // Resolución automática (vista previa / ejecutar)
   const [autoLoading, setAutoLoading] = useState<'preview' | 'run' | null>(null);
   const [autoResult, setAutoResult] = useState<any>(null);
@@ -129,7 +136,6 @@ export default function AdminPanelPage() {
 
         // 3. Permisos confirmados -> Cargar tickets pendientes
         setAuthChecking(false);
-        fetchPendingTickets(false);
       } catch (err) {
         console.error('Error al verificar permisos de admin:', err);
         router.push('/comunidad');
@@ -139,6 +145,42 @@ export default function AdminPanelPage() {
     verifyAdminAndFetch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
+
+  // Carga la lista de la pestaña activa cuando ya se confirmó que es admin
+  useEffect(() => {
+    if (authChecking) return;
+    setFilterMatch('');
+    fetchPendingTickets(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, authChecking]);
+
+  const handleReview = async (ticket: TicketAdmin, approve: boolean, note?: string) => {
+    setReviewingId(ticket.id);
+    setReviewError(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const { data, error } = await supabase
+        .from('tickets')
+        .update({
+          review_status: approve ? 'approved' : 'rejected',
+          review_note: approve ? null : (note || '').trim() || null,
+          reviewed_at: new Date().toISOString(),
+          reviewed_by: session?.user?.id,
+        })
+        .eq('id', ticket.id)
+        .eq('review_status', 'pending_review')
+        .select('id');
+      if (error) throw error;
+      if (!data || data.length === 0) throw new Error('El pick ya no está en revisión.');
+      setTickets(prev => prev.filter(t => t.id !== ticket.id));
+      setRejectTarget(null);
+      setRejectNote('');
+    } catch (e: any) {
+      setReviewError(e?.message || 'No se pudo guardar la revisión.');
+    } finally {
+      setReviewingId(null);
+    }
+  };
 
   // isLoadMore = false -> recarga desde cero (botón "Actualizar Lista" o primera carga)
   // isLoadMore = true  -> agrega el siguiente lote al final (botón "Cargar más")
@@ -153,7 +195,7 @@ export default function AdminPanelPage() {
       const from = isLoadMore ? offset : 0;
       const to = from + PAGE_SIZE - 1;
 
-      const { data, error } = await supabase
+      let q = supabase
         .from('tickets')
         .select(`
           *,
@@ -163,9 +205,14 @@ export default function AdminPanelPage() {
             avatar_url
           )
         `)
-        .eq('status', 'PENDING')
-        .order('created_at', { ascending: false })
-        .range(from, to);
+        .eq('status', 'PENDING');
+
+      q = tab === 'review'
+        // Por revisar: solo los que aún no empiezan (después expiran); los más urgentes primero
+        ? q.eq('review_status', 'pending_review').gt('match_kickoff', new Date().toISOString()).order('match_kickoff', { ascending: true })
+        : q.eq('review_status', 'approved').order('created_at', { ascending: false });
+
+      const { data, error } = await q.range(from, to);
 
       if (error) throw error;
 
@@ -401,6 +448,34 @@ export default function AdminPanelPage() {
           )}
         </div>
 
+        {/* Pestañas */}
+        <div className="flex gap-2" role="tablist">
+          <button
+            role="tab"
+            aria-selected={tab === 'review'}
+            onClick={() => setTab('review')}
+            className={`px-4 py-2 rounded-xl text-xs font-black border transition cursor-pointer ${tab === 'review' ? 'bg-amber-500/15 text-amber-300 border-amber-500/40' : 'bg-[#0c0f17] text-slate-400 border-slate-800 hover:text-slate-200'}`}
+          >
+            Por revisar
+          </button>
+          <button
+            role="tab"
+            aria-selected={tab === 'resolve'}
+            onClick={() => setTab('resolve')}
+            className={`px-4 py-2 rounded-xl text-xs font-black border transition cursor-pointer ${tab === 'resolve' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40' : 'bg-[#0c0f17] text-slate-400 border-slate-800 hover:text-slate-200'}`}
+          >
+            Por resolver
+          </button>
+        </div>
+        {tab === 'review' && (
+          <p className="text-[11px] text-slate-400 -mt-3 px-1">
+            Confirma que la captura es un boleto real, que coincide con la selección y la cuota, y que no muestra datos personales. Si el partido empieza antes de aprobarlo, el pick expira.
+          </p>
+        )}
+        {reviewError && (
+          <p className="text-[11px] text-rose-300 bg-rose-500/10 border border-rose-500/25 rounded-lg px-3 py-2" role="alert">{reviewError}</p>
+        )}
+
         {/* Bar de Filtros y Contador */}
         <div className="bg-[#0c0f17] border border-slate-800/90 rounded-2xl p-3 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-md">
           <div className="relative w-full sm:w-80">
@@ -546,7 +621,7 @@ export default function AdminPanelPage() {
                               Se publicó después del inicio indicado. Revísalo antes de resolver.
                             </p>
                           )}
-                          {!k.createdAfter && k.tooEarly && (
+                          {tab === 'resolve' && !k.createdAfter && k.tooEarly && (
                             <p className="text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-2.5 py-1.5">
                               Aún no pasan 100 minutos del inicio: todavía no se puede dar por ganado o perdido.
                             </p>
@@ -556,6 +631,24 @@ export default function AdminPanelPage() {
                     })()}
 
                     {/* Acciones de Verificación / Resolución (ahora piden confirmación) */}
+                    {tab === 'review' ? (
+                      <div className="pt-3 flex gap-2 border-t border-slate-800/80 mt-2">
+                        <button
+                          disabled={reviewingId === ticket.id}
+                          onClick={() => handleReview(ticket, true)}
+                          className="flex-1 bg-emerald-500/20 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 border border-emerald-500/30 py-2.5 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 disabled:opacity-50"
+                        >
+                          {reviewingId === ticket.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <><CheckCircle2 className="w-4 h-4" /><span>APROBAR</span></>}
+                        </button>
+                        <button
+                          disabled={reviewingId === ticket.id}
+                          onClick={() => { setRejectTarget(ticket); setRejectNote(''); }}
+                          className="flex-1 bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/30 py-2.5 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 disabled:opacity-50"
+                        >
+                          <XCircle className="w-4 h-4" /><span>RECHAZAR</span>
+                        </button>
+                      </div>
+                    ) : (
                     <div className="pt-3 flex gap-2 border-t border-slate-800/80 mt-2">
                       <button
                         disabled={resolvingId === ticket.id || !!kickoffInfo(ticket)?.tooEarly}
@@ -596,6 +689,7 @@ export default function AdminPanelPage() {
                         <MinusCircle className="w-4 h-4" />
                       </button>
                     </div>
+                    )}
 
                   </div>
                 );
@@ -650,6 +744,34 @@ export default function AdminPanelPage() {
         )}
 
         {/* Modal de Confirmación antes de resolver un ticket */}
+        {rejectTarget && (
+          <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Rechazar pick">
+            <div className="bg-[#0c0f17] border border-rose-500/30 rounded-3xl p-6 w-full max-w-sm space-y-3">
+              <h3 className="text-sm font-black text-white">Rechazar pick</h3>
+              <p className="text-[11px] text-slate-400">
+                «{rejectTarget.selection}» de @{rejectTarget.profiles?.username || 'usuario'}. El motivo lo verá el usuario en su perfil.
+              </p>
+              <textarea
+                value={rejectNote}
+                onChange={(e) => setRejectNote(e.target.value.slice(0, 200))}
+                placeholder="Ej. La captura no coincide con la selección."
+                rows={3}
+                className="w-full bg-[#06080e] border border-slate-800 focus:border-rose-500/50 rounded-xl p-2.5 text-xs text-white placeholder-slate-500 focus:outline-none"
+              />
+              <div className="flex gap-2">
+                <button onClick={() => setRejectTarget(null)} className="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 py-2.5 rounded-xl text-xs font-bold cursor-pointer">Cancelar</button>
+                <button
+                  disabled={reviewingId === rejectTarget.id || rejectNote.trim().length < 3}
+                  onClick={() => handleReview(rejectTarget, false, rejectNote)}
+                  className="flex-1 bg-rose-500 hover:bg-rose-400 text-white py-2.5 rounded-xl text-xs font-black cursor-pointer disabled:opacity-50"
+                >
+                  Rechazar
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {pendingAction && (
           <div
             onClick={() => resolvingId === null && setPendingAction(null)}

@@ -137,6 +137,7 @@ async function handle(req: Request, method: 'GET' | 'POST') {
     .from('tickets')
     .select('id, match_id, match_title, selection, status, created_at')
     .eq('status', 'PENDING')
+    .eq('review_status', 'approved')
     .like('match_id', 'fd:%')
     .lte('match_kickoff', cutoff)
     .limit(200);

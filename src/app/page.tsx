@@ -83,7 +83,7 @@ export default function DefinitiveHomePage() {
             .order('yield_rate', { ascending: false })
             .limit(3),
           supabase.from('profiles').select('id', { count: 'exact', head: true }),
-          supabase.from('tickets').select('id', { count: 'exact', head: true }),
+          supabase.from('tickets').select('id', { count: 'exact', head: true }).eq('review_status', 'approved'),
         ]);
 
         if (matchesResult && matchesResult.length > 0) {

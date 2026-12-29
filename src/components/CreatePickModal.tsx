@@ -128,6 +128,7 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
 
   // Estados para imagen/captura de pantalla
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [submitted, setSubmitted] = useState(false);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
 
@@ -178,6 +179,7 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
   }, [officialMatches, matchQuery]);
 
   if (!isOpen) return null;
+
 
   const selectedOfficial = officialMatches.find((m) => String(m.id) === selectedMatchId) || null;
   const officialTitle = selectedOfficial
@@ -232,9 +234,37 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
   };
 
   const handleClose = () => {
+    setSubmitted(false);
     resetForm();
     onClose();
   };
+
+  if (submitted) {
+    return (
+      <div
+        onClick={(e) => e.target === e.currentTarget && handleClose()}
+        className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Pick enviado a revisión"
+      >
+        <div className="bg-[#0F141C] border border-emerald-500/20 w-full max-w-sm rounded-3xl p-6 text-center text-white space-y-3">
+          <h2 className="text-lg font-black">Pick enviado a revisión</h2>
+          <p className="text-xs text-gray-300 leading-relaxed">
+            Un administrador revisará tu boleto antes de publicarlo. Tu hora de envío ya quedó registrada.
+            Si el partido empieza antes de que se apruebe, el pick expira. Puedes ver su estado en tu perfil.
+          </p>
+          <button
+            type="button"
+            onClick={handleClose}
+            className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-5 py-2.5 rounded-xl text-xs transition cursor-pointer"
+          >
+            Entendido
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -297,6 +327,11 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
     }
     if (kickoffDate.getTime() <= Date.now()) {
       setFormError('Este partido ya comenzó. Solo se pueden publicar picks antes del inicio.');
+      return;
+    }
+
+    if (!imageFile) {
+      setFormError('Sube la captura de tu boleto. Es obligatoria: la comunidad confía en lo que puede ver.');
       return;
     }
 
@@ -375,8 +410,8 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
       if (error) throw error;
 
       resetForm();
+      setSubmitted(true);
       if (onSuccess) onSuccess();
-      onClose();
     } catch (err: any) {
       setFormError('No se pudo publicar el pick: ' + (err.message || err));
     } finally {
@@ -401,7 +436,7 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
           <div>
             <h2 className="text-lg font-black text-white tracking-tight">Publicar pick</h2>
             <p className="text-[11px] text-gray-400 mt-0.5">
-              Se sella antes del partido y no se puede editar ni borrar.
+              Se sella antes del partido y no se puede editar ni borrar. Un admin lo revisa antes de publicarlo.
             </p>
           </div>
           <button
@@ -685,7 +720,7 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
 
             {/* 3. Prueba */}
             <section className="space-y-3">
-              <SectionTitle n={3} title="Tu boleto" hint="Recomendado" />
+              <SectionTitle n={3} title="Tu boleto" hint="Obligatoria" />
 
               <div className="border border-dashed border-gray-700 hover:border-emerald-500/60 rounded-2xl bg-[#161C26] text-center cursor-pointer transition relative overflow-hidden">
                 <input

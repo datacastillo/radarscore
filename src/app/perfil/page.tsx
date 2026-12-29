@@ -52,6 +52,9 @@ interface Ticket {
   is_dreamer?: boolean;
   status: 'PENDING' | 'WIN' | 'LOSS' | 'VOID' | string;
   created_at: string;
+  review_status?: 'pending_review' | 'approved' | 'rejected' | string;
+  review_note?: string | null;
+  match_kickoff?: string | null;
 }
 
 export default function MiPerfilPage() {
@@ -245,8 +248,11 @@ export default function MiPerfilPage() {
   const isWon = (st: string) => st === 'WIN';
   const isLost = (st: string) => st === 'LOSS';
 
-  const pendingTickets = tickets.filter(t => isPending(t.status));
-  const historyTickets = tickets.filter(t => !isPending(t.status));
+  // Los picks en revisión o rechazados no cuentan todavía: se muestran aparte.
+  const publishedTickets = tickets.filter(t => !t.review_status || t.review_status === 'approved');
+  const reviewTickets = tickets.filter(t => t.review_status && t.review_status !== 'approved');
+  const pendingTickets = publishedTickets.filter(t => isPending(t.status));
+  const historyTickets = publishedTickets.filter(t => !isPending(t.status));
   const wonTickets = tickets.filter(t => isWon(t.status)).length;
   const lostTickets = tickets.filter(t => isLost(t.status)).length;
 
@@ -480,6 +486,27 @@ export default function MiPerfilPage() {
               <span>Historial Finalizado ({historyTickets.length})</span>
             </button>
           </div>
+
+          {reviewTickets.length > 0 && (
+            <div className="bg-[#141A23] border border-amber-500/25 rounded-2xl p-4 space-y-2.5">
+              <p className="text-xs font-bold text-amber-300">Picks en revisión o rechazados</p>
+              <ul className="space-y-2">
+                {reviewTickets.map(t => {
+                  const rejected = t.review_status === 'rejected';
+                  const expired = !rejected && t.match_kickoff && Date.parse(t.match_kickoff) <= Date.now();
+                  return (
+                    <li key={t.id} className="bg-[#0F141C] border border-gray-800 rounded-xl px-3 py-2 text-[11px] text-gray-300">
+                      <span className="font-bold text-white">{t.selection}</span> · {t.match_title}{' '}
+                      <span className={rejected ? 'text-rose-300 font-bold' : expired ? 'text-gray-400 font-bold' : 'text-amber-300 font-bold'}>
+                        {rejected ? 'Rechazado' : expired ? 'Expiró sin revisión' : 'En revisión'}
+                      </span>
+                      {rejected && t.review_note ? <span className="block text-gray-400 mt-0.5">Motivo: {t.review_note}</span> : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
 
           {activeTab === 'pending' ? (
             pendingTickets.length === 0 ? (
