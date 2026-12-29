@@ -20,6 +20,7 @@ import {
   BarChart3,
   User
 } from 'lucide-react';
+import { avatarSrc } from '@/lib/avatarCatalog';
 
 interface TipsterProfile {
   id: string;
@@ -221,7 +222,7 @@ export default function RankingPage() {
                     <div className="flex flex-col items-center text-center space-y-3 pt-2">
                       <div className="relative">
                         <img 
-                          src={top3[1].avatar_url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'} 
+                          src={avatarSrc(top3[1].avatar_url, top3[1].username)} 
                           alt={top3[1].username}
                           className="w-16 h-16 rounded-full object-cover border-2 border-slate-400 shadow-md"
                         />
@@ -274,7 +275,7 @@ export default function RankingPage() {
                           <Crown className="w-6 h-6 text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.8)]" />
                         </div>
                         <img 
-                          src={top3[0].avatar_url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'} 
+                          src={avatarSrc(top3[0].avatar_url, top3[0].username)} 
                           alt={top3[0].username}
                           className="w-20 h-20 rounded-full object-cover border-2 border-amber-400 shadow-xl mt-2"
                         />
@@ -326,7 +327,7 @@ export default function RankingPage() {
                     <div className="flex flex-col items-center text-center space-y-3 pt-2">
                       <div className="relative">
                         <img 
-                          src={top3[2].avatar_url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'} 
+                          src={avatarSrc(top3[2].avatar_url, top3[2].username)} 
                           alt={top3[2].username}
                           className="w-16 h-16 rounded-full object-cover border-2 border-amber-700 shadow-md"
                         />
@@ -427,7 +428,7 @@ export default function RankingPage() {
                           <td className="py-3.5 px-4">
                             <div className="flex items-center gap-3">
                               <img 
-                                src={profile.avatar_url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'} 
+                                src={avatarSrc(profile.avatar_url, profile.username)} 
                                 alt={profile.username} 
                                 className="w-8 h-8 rounded-full object-cover border border-slate-700 shrink-0"
                               />

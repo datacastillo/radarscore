@@ -17,6 +17,7 @@ import {
   LogIn,
   Calendar
 } from 'lucide-react';
+import { avatarSrc } from '@/lib/avatarCatalog';
 
 function NavbarContent() {
   const pathname = usePathname();
@@ -159,7 +160,7 @@ function NavbarContent() {
                   className="flex items-center gap-1.5 sm:gap-2 bg-[#0c0f17] hover:bg-gray-800 border border-gray-800 p-1 sm:p-1.5 sm:pr-3 rounded-2xl transition"
                 >
                   <img
-                    src={userProfile.avatar_url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'}
+                    src={avatarSrc(userProfile.avatar_url, userProfile.username)}
                     alt="User"
                     className="w-6 h-6 rounded-xl object-cover border border-gray-700"
                   />

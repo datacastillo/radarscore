@@ -25,6 +25,8 @@ import {
   LogOut,
   Rocket
 } from 'lucide-react';
+import { avatarSrc } from '@/lib/avatarCatalog';
+import AvatarPicker from '@/components/AvatarPicker';
 
 interface Profile {
   id: string;
@@ -315,16 +317,7 @@ export default function MiPerfilPage() {
                 </div>
               </div>
 
-              <div className="text-xs">
-                <label className="block text-gray-400 font-bold mb-1">URL Foto de Perfil (Avatar)</label>
-                <input
-                  type="url"
-                  value={avatarUrl}
-                  onChange={(e) => setAvatarUrl(e.target.value)}
-                  className="w-full bg-[#0B0E14] border border-gray-800 rounded-xl p-3 text-white focus:outline-none focus:border-emerald-500"
-                  placeholder="https://..."
-                />
-              </div>
+              <AvatarPicker value={avatarUrl} onChange={setAvatarUrl} />
 
               <div className="text-xs">
                 <label className="block text-gray-400 font-bold mb-1">Biografía</label>
@@ -358,7 +351,7 @@ export default function MiPerfilPage() {
             <div className="flex flex-col sm:flex-row items-center sm:items-start justify-between gap-6">
               <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 text-center sm:text-left">
                 <img
-                  src={profile.avatar_url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'}
+                  src={avatarSrc(profile.avatar_url, profile.username)}
                   alt={profile.username}
                   className="w-24 h-24 rounded-full object-cover ring-4 ring-emerald-500/30 shadow-xl"
                 />

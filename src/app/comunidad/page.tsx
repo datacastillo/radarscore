@@ -34,6 +34,7 @@ import {
   Sparkle,
   Flag
 } from 'lucide-react';
+import { avatarSrc } from '@/lib/avatarCatalog';
 
 
 
@@ -769,7 +770,7 @@ export default function ComunidadPage() {
                     className="flex items-center gap-2.5 hover:opacity-80 transition min-w-0"
                   >
                     <img
-                      src={ticket.profiles?.avatar_url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'}
+                      src={avatarSrc(ticket.profiles?.avatar_url, ticket.profiles?.username)}
                       alt="Avatar"
                       className="w-8 h-8 rounded-full object-cover border border-slate-700"
                     />

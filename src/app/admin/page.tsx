@@ -18,6 +18,7 @@ import {
   X,
   AlertTriangle
 } from 'lucide-react';
+import { avatarSrc } from '@/lib/avatarCatalog';
 
 interface TicketAdmin {
   id: string;
@@ -532,7 +533,7 @@ export default function AdminPanelPage() {
                       <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
                         <div className="flex items-center gap-2.5">
                           <img 
-                            src={ticket.profiles?.avatar_url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'} 
+                            src={avatarSrc(ticket.profiles?.avatar_url, ticket.profiles?.username)} 
                             alt="Avatar" 
                             className="w-8 h-8 rounded-full object-cover border border-slate-700"
                           />

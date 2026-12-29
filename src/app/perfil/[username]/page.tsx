@@ -29,6 +29,7 @@ import {
   Users
 } from 'lucide-react';
 import InfoTooltip from '@/components/InfoTooltip';
+import { avatarSrc } from '@/lib/avatarCatalog';
 
 interface ProfileData {
   id: string;
@@ -287,7 +288,7 @@ export default function UserProfilePage() {
 
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 relative z-10 text-center sm:text-left">
             <img 
-              src={profile.avatar_url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'} 
+              src={avatarSrc(profile.avatar_url, profile.username)} 
               alt={profile.username}
               className="w-24 h-24 rounded-2xl object-cover border-2 border-emerald-500/30 shadow-xl shrink-0"
             />
