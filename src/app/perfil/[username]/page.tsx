@@ -70,6 +70,8 @@ export default function UserProfilePage() {
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
+  // Solo para el dueño del perfil: sus picks en revisión o rechazados
+  const [myReview, setMyReview] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState<FilterTab>('ALL');
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
 
@@ -120,6 +122,18 @@ export default function UserProfilePage() {
       const { data: { session } } = await supabase.auth.getSession();
       const viewerId = session?.user?.id || null;
       setCurrentUserId(viewerId);
+
+      if (viewerId && viewerId === profileData.id) {
+        const { data: reviewData } = await supabase
+          .from('tickets')
+          .select('id, selection, match_title, match_kickoff, review_status, review_note, created_at')
+          .eq('user_id', profileData.id)
+          .neq('review_status', 'approved')
+          .order('created_at', { ascending: false });
+        setMyReview(reviewData || []);
+      } else {
+        setMyReview([]);
+      }
 
       // 4. Contadores de seguidores / seguidos
       const [followersRes, followingRes] = await Promise.all([
@@ -426,6 +440,27 @@ export default function UserProfilePage() {
 
         {/* SECCIÓN HISTORIAL DE PICKS */}
         <div className="space-y-4">
+
+          {myReview.length > 0 && (
+            <div className="bg-[#0c0f17] border border-amber-500/25 rounded-2xl p-4 space-y-2.5">
+              <p className="text-xs font-bold text-amber-300">Tus picks en revisión o rechazados (solo tú los ves)</p>
+              <ul className="space-y-2">
+                {myReview.map((t: any) => {
+                  const rejected = t.review_status === 'rejected';
+                  const expired = !rejected && t.match_kickoff && Date.parse(t.match_kickoff) <= Date.now();
+                  return (
+                    <li key={t.id} className="bg-[#06080e] border border-slate-800 rounded-xl px-3 py-2 text-[11px] text-slate-300">
+                      <span className="font-bold text-white">{t.selection}</span> · {t.match_title}{' '}
+                      <span className={rejected ? 'text-rose-300 font-bold' : expired ? 'text-slate-400 font-bold' : 'text-amber-300 font-bold'}>
+                        {rejected ? 'Rechazado' : expired ? 'Expiró sin revisión' : 'En revisión'}
+                      </span>
+                      {rejected && t.review_note ? <span className="block text-slate-400 mt-0.5">Motivo: {t.review_note}</span> : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
           
           {/* Barra de Filtros */}
           <div className="bg-[#0c0f17] border border-slate-800/90 rounded-2xl p-2 flex flex-wrap items-center justify-between gap-2">
