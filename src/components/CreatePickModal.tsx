@@ -341,10 +341,12 @@ export default function CreatePickModal({ isOpen, onClose, onSuccess }: CreatePi
             .from('ticket-screenshots')
             .getPublicUrl(filePath);
           imageUrl = publicUrlData.publicUrl;
-        } catch {
+        } catch (uploadErr: any) {
+          console.error('Error al subir la captura:', uploadErr);
+          const detail = uploadErr?.message ? ` (${uploadErr.message})` : '';
           // Si la captura no se sube, el pick NO se publica: nunca se guarda
           // una imagen incrustada ni un pick "con captura" sin captura real.
-          setFormError('No se pudo subir la captura. Revisa tu conexión e inténtalo de nuevo.');
+          setFormError('No se pudo subir la captura' + detail + '. Inténtalo de nuevo.');
           setLoading(false);
           return;
         }
