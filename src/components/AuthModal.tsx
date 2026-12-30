@@ -24,6 +24,20 @@ interface AuthModalProps {
   onSuccess?: () => void;
 }
 
+// Traduce los errores técnicos de Supabase a mensajes claros en español.
+function friendlyAuthError(msg?: string): string {
+  const m = (msg || '').toLowerCase();
+  if (m.includes('database error saving new user')) {
+    return 'No se pudo crear la cuenta. Es probable que el nombre de usuario ya esté en uso; prueba con otro.';
+  }
+  if (m.includes('invalid login credentials')) return 'Correo o contraseña incorrectos.';
+  if (m.includes('email not confirmed')) return 'Primero confirma tu correo con el enlace que te enviamos.';
+  if (m.includes('rate limit') || m.includes('too many')) return 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.';
+  if (m.includes('already registered')) return 'Este correo ya está registrado. Inicia sesión.';
+  if (m.includes('password should be')) return 'La contraseña es muy débil. Usa una más larga.';
+  return msg || 'Error al autenticar. Verifica tus datos e intenta nuevamente.';
+}
+
 export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState('');
@@ -120,6 +134,19 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
           throw new Error('Por favor ingresa un nombre de usuario válido.');
         }
 
+        // Verificar que el nombre de usuario esté libre antes de registrar.
+        // (La BD también lo garantiza con un índice único; esto solo da un
+        // mensaje claro. Si la consulta falla, seguimos y lo decide la BD.)
+        const { data: taken } = await supabase
+          .from('profiles')
+          .select('id')
+          .ilike('username', cleanUsername)
+          .limit(1);
+
+        if (taken && taken.length > 0) {
+          throw new Error('Ese nombre de usuario ya está en uso. Prueba con otro.');
+        }
+
         // Definir la URL de redirección post-confirmación
         const redirectUrl = typeof window !== 'undefined' 
           ? `${window.location.origin}/auth/callback` 
@@ -171,7 +198,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
         }
       }
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error al autenticar. Verifica tus datos e intenta nuevamente.');
+      setErrorMsg(friendlyAuthError(err?.message));
     } finally {
       setLoading(false);
     }
