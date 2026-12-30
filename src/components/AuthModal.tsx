@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import TurnstileWidget, { TURNSTILE_SITE_KEY } from '@/components/TurnstileWidget';
 import { 
   X, 
   Mail, 
@@ -34,7 +35,9 @@ function friendlyAuthError(msg?: string): string {
   if (m.includes('email not confirmed')) return 'Primero confirma tu correo con el enlace que te enviamos.';
   if (m.includes('rate limit') || m.includes('too many')) return 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.';
   if (m.includes('already registered')) return 'Este correo ya está registrado. Inicia sesión.';
-  if (m.includes('password should be')) return 'La contraseña es muy débil. Usa una más larga.';
+  if (m.includes('password should') || m.includes('weak password')) {
+    return 'La contraseña debe tener al menos 8 caracteres, con mayúscula, minúscula y número.';
+  }
   return msg || 'Error al autenticar. Verifica tus datos e intenta nuevamente.';
 }
 
@@ -44,6 +47,8 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [username, setUsername] = useState('');
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
 
   // Estados para toggle de visibilidad de contraseñas
   const [showPassword, setShowPassword] = useState(false);
@@ -100,11 +105,17 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
     setSuccessMsg(null);
 
     try {
+      if (TURNSTILE_SITE_KEY && !captchaToken) {
+        throw new Error('Completa la verificación de seguridad antes de continuar.');
+      }
+      const captchaOptions = captchaToken ? { captchaToken } : {};
+
       if (isLogin) {
         // Iniciar Sesión
         const { error } = await supabase.auth.signInWithPassword({
           email,
           password,
+          options: captchaOptions,
         });
 
         if (error) throw error;
@@ -117,8 +128,13 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
           throw new Error('Las contraseñas no coinciden. Verífilas e intenta de nuevo.');
         }
 
-        if (password.length < 6) {
-          throw new Error('La contraseña debe tener al menos 6 caracteres.');
+        if (
+          password.length < 8 ||
+          !/[a-z]/.test(password) ||
+          !/[A-Z]/.test(password) ||
+          !/[0-9]/.test(password)
+        ) {
+          throw new Error('La contraseña debe tener al menos 8 caracteres, con mayúscula, minúscula y número.');
         }
 
         if (!acceptedTerms) {
@@ -164,6 +180,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
           password,
           options: {
             emailRedirectTo: redirectUrl,
+            ...captchaOptions,
             data: {
               username: cleanUsername,
               full_name: cleanUsername,
@@ -201,6 +218,9 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
       setErrorMsg(friendlyAuthError(err?.message));
     } finally {
       setLoading(false);
+      // El token de CAPTCHA es de un solo uso: pedir uno nuevo.
+      setCaptchaToken(null);
+      setCaptchaReset((n) => n + 1);
     }
   };
 
@@ -444,6 +464,8 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
               )}
 
               {/* Botón de Enviar */}
+              <TurnstileWidget onToken={setCaptchaToken} resetKey={captchaReset} />
+
               <button
                 type="submit"
                 disabled={loading || (!isLogin && !acceptedTerms)}
