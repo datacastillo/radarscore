@@ -116,5 +116,7 @@ export function defaultAvatarUrl(seed: string | null | undefined) {
 
 // Lo que se pone en <img src>: el avatar guardado, o uno por defecto si no hay.
 export function avatarSrc(url: string | null | undefined, seed?: string | null) {
-  return url && url.trim() ? url : defaultAvatarUrl(seed);
+  // Solo se muestran avatares del catálogo propio. Cualquier otra URL (por
+  // ejemplo la foto o la inicial que manda Google) se reemplaza por uno por defecto.
+  return parseAvatarUrl(url) ? (url as string) : defaultAvatarUrl(seed);
 }

@@ -90,6 +90,27 @@ export default function ComunidadPage() {
   const [loading, setLoading] = useState(true);
   const [isAuthChecking, setIsAuthChecking] = useState(true);
   const [currentUser, setCurrentUser] = useState<any>(null);
+  const [myProfile, setMyProfile] = useState<{ avatar_url: string | null; username: string | null } | null>(null);
+
+  // Avatar y usuario del perfil propio (no los de Google/metadata)
+  useEffect(() => {
+    if (!currentUser?.id) {
+      setMyProfile(null);
+      return;
+    }
+    let active = true;
+    supabase
+      .from('profiles')
+      .select('avatar_url, username')
+      .eq('id', currentUser.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (active) setMyProfile(data ?? null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentUser?.id]);
 
   // Estado para Partidos Reales
   const [realMatches, setRealMatches] = useState<Match[]>([]);
@@ -632,8 +653,12 @@ export default function ComunidadPage() {
           className="bg-[#0c0f17] border border-slate-800/90 rounded-2xl p-3 flex items-center gap-3 cursor-pointer hover:border-slate-700 transition shadow-sm group"
         >
           <div className="w-9 h-9 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center shrink-0 overflow-hidden">
-            {currentUser?.user_metadata?.avatar_url ? (
-              <img src={currentUser.user_metadata.avatar_url} alt="User" className="w-full h-full object-cover" />
+            {currentUser ? (
+              <img
+                src={avatarSrc(myProfile?.avatar_url, myProfile?.username || currentUser.id)}
+                alt="Tu avatar"
+                className="w-full h-full object-cover"
+              />
             ) : (
               <Smile className="w-5 h-5 text-emerald-400" />
             )}
