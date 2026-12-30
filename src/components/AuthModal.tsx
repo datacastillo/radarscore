@@ -34,6 +34,7 @@ function friendlyAuthError(msg?: string): string {
   if (m.includes('invalid login credentials')) return 'Correo o contraseña incorrectos.';
   if (m.includes('email not confirmed')) return 'Primero confirma tu correo con el enlace que te enviamos.';
   if (m.includes('rate limit') || m.includes('too many')) return 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.';
+  if (m.includes('only request this after') || m.includes('after 60 seconds')) return 'Espera un minuto antes de pedir otro enlace.';
   if (m.includes('already registered')) return 'Este correo ya está registrado. Inicia sesión.';
   if (m.includes('password should') || m.includes('weak password')) {
     return 'La contraseña debe tener al menos 8 caracteres, con mayúscula, minúscula y número.';
@@ -43,6 +44,7 @@ function friendlyAuthError(msg?: string): string {
 
 export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
   const [isLogin, setIsLogin] = useState(true);
+  const [isForgot, setIsForgot] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -73,6 +75,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
     setShowPassword(false);
     setShowConfirmPassword(false);
     setAcceptedTerms(false);
+    setIsForgot(false);
   };
 
   // Inicio de Sesión con Google OAuth
@@ -109,6 +112,20 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
         throw new Error('Completa la verificación de seguridad antes de continuar.');
       }
       const captchaOptions = captchaToken ? { captchaToken } : {};
+
+      // Recuperar contraseña: se manda el enlace al correo. El mensaje es el
+      // mismo exista o no la cuenta, para no revelar qué correos están registrados.
+      if (isForgot) {
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: `${window.location.origin}/auth/reset-password`,
+          ...captchaOptions,
+        });
+        if (error) throw error;
+        setSuccessMsg(
+          'Si ese correo está registrado, te enviamos un enlace para crear una nueva contraseña. Revisa tu bandeja de entrada o SPAM.'
+        );
+        return;
+      }
 
       if (isLogin) {
         // Iniciar Sesión
@@ -259,10 +276,12 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
             <Sparkles className="w-3.5 h-3.5" /> Comunidad RadarScore
           </div>
           <h2 className="text-2xl font-black text-white tracking-tight">
-            {isLogin ? '¡Bienvenido de Nuevo!' : 'Únete a RadarScore'}
+            {isForgot ? 'Recupera tu contraseña' : isLogin ? '¡Bienvenido de Nuevo!' : 'Únete a RadarScore'}
           </h2>
           <p className="text-xs text-gray-400">
-            {isLogin
+            {isForgot
+              ? 'Escribe tu correo y te enviaremos un enlace para crear una nueva'
+              : isLogin
               ? 'Ingresa tus datos para publicar e interactuar'
               : 'Crea tu perfil y empieza a competir con tus pronósticos'}
           </p>
@@ -338,6 +357,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
               type="button"
               onClick={() => {
                 setIsLogin(true);
+                setIsForgot(false);
                 setSuccessMsg(null);
               }}
               className="w-full bg-emerald-500 hover:bg-emerald-400 text-black font-black py-3 rounded-xl transition text-xs mt-2 shadow-lg shadow-emerald-500/20 cursor-pointer"
@@ -390,7 +410,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
                 </div>
               </div>
 
-              {/* Contraseña */}
+              {!isForgot && (
               <div className="space-y-1.5">
                 <label className="block text-xs font-extrabold text-gray-300">Contraseña</label>
                 <div className="relative">
@@ -412,6 +432,23 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
                   </button>
                 </div>
               </div>
+
+              )}
+
+              {isLogin && !isForgot && (
+                <div className="text-right -mt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsForgot(true);
+                      setErrorMsg(null);
+                    }}
+                    className="text-[11px] font-bold text-emerald-400 hover:text-emerald-300 hover:underline cursor-pointer"
+                  >
+                    ¿Olvidaste tu contraseña?
+                  </button>
+                </div>
+              )}
 
               {/* Confirmar Contraseña (Solo en Registro) */}
               {!isLogin && (
@@ -476,12 +513,27 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
                 ) : (
                   <>
                     <Zap className="w-4 h-4 fill-black" />
-                    <span>{isLogin ? 'Iniciar Sesión' : 'Crear Cuenta Gratis'}</span>
+                    <span>{isForgot ? 'Enviar enlace' : isLogin ? 'Iniciar Sesión' : 'Crear Cuenta Gratis'}</span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
               </button>
             </form>
+
+            {isForgot && (
+              <div className="text-center pt-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsForgot(false);
+                    setErrorMsg(null);
+                  }}
+                  className="text-xs text-gray-400 hover:text-white font-bold hover:underline cursor-pointer"
+                >
+                  Volver a iniciar sesión
+                </button>
+              </div>
+            )}
 
             {/* Switch Login / Registro alternativo abajo */}
             <div className="text-center pt-4 border-t border-gray-800/80">
